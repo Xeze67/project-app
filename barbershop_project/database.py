@@ -1,12 +1,11 @@
 import os
+import re
 from datetime import datetime, timedelta
 import pyodbc
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT_DB = os.path.join(os.path.dirname(BASE_DIR), "barbershop.accdb")
-LOCAL_DB = os.path.join(BASE_DIR, "barbershop.accdb")
-DB_PATH = ROOT_DB if os.path.exists(ROOT_DB) else LOCAL_DB
+DB_PATH = os.path.join(BASE_DIR, "barbershop.accdb")
 
 
 def get_connection():
@@ -40,13 +39,17 @@ def get_services():
         return [_row_to_dict(cur, r) for r in cur.fetchall()]
 
 
-def get_barbers():
+def get_barbers(include_inactive=False):
     with get_connection() as conn:
         cur = conn.cursor()
-        cur.execute(
+        sql = (
             "SELECT [КодМастера], [ФИО], [Специализация], [СтажЛет], [Описание], [Активен] "
-            "FROM [Мастера] WHERE [Активен] = True ORDER BY [КодМастера]"
+            "FROM [Мастера]"
         )
+        if not include_inactive:
+            sql += " WHERE [Активен] = True"
+        sql += " ORDER BY [КодМастера]"
+        cur.execute(sql)
         barbers = [_row_to_dict(cur, r) for r in cur.fetchall()]
 
         cur.execute(
@@ -65,6 +68,13 @@ def get_barbers():
         return barbers
 
 
+def _short_client_name(full_name):
+    parts = str(full_name or "").split()
+    if len(parts) >= 2:
+        return f"{parts[1][0].upper()}.{parts[0]}"
+    return full_name
+
+
 def get_reviews():
     with get_connection() as conn:
         cur = conn.cursor()
@@ -78,29 +88,39 @@ def get_reviews():
             ORDER BY o.[ДатаОтзыва] DESC
             """
         )
-        return [_row_to_dict(cur, r) for r in cur.fetchall()]
+        rows = [_row_to_dict(cur, r) for r in cur.fetchall()]
+        for item in rows:
+            item["Клиент"] = _short_client_name(item.get("Клиент", ""))
+        return rows
 
 
-def authenticate_user(phone: str, password: str):
+def authenticate_user(phone, password):
+    login = phone.strip()
+    digits = re.sub(r"[\s\-\(\)]", "", login)
+    if re.fullmatch(r"8\d{10}", digits):
+        login = "+7" + digits[1:]
+    elif re.fullmatch(r"\+7\d{10}", digits):
+        login = digits
+
     with get_connection() as conn:
         cur = conn.cursor()
         cur.execute(
             "SELECT [КодКлиента], [ФИО], [Телефон], [Email], [Роль] "
             "FROM [Клиенты] WHERE [Телефон] = ? AND [Пароль] = ?",
-            (phone.strip(), password),
+            (login, password),
         )
         row = cur.fetchone()
         return _row_to_dict(cur, row) if row else None
 
 
-def register_user(full_name: str, phone: str, email: str, password: str):
+def register_user(full_name, phone, email, password):
     with get_connection() as conn:
         cur = conn.cursor()
         cur.execute("SELECT [КодКлиента] FROM [Клиенты] WHERE [Телефон] = ?", (phone.strip(),))
         if cur.fetchone():
             return None, "Пользователь с таким телефоном уже зарегистрирован"
 
-        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        now_str = datetime.now().strftime("%Y-%m-%d")
         cur.execute(
             "INSERT INTO [Клиенты] ([ФИО], [Телефон], [Email], [Пароль], [Роль], [ДатаРегистрации]) "
             "VALUES (?, ?, ?, ?, 'клиент', ?)",
@@ -161,28 +181,67 @@ def get_appointments(client_id=None):
         return appts
 
 
-def create_appointment(client_id: int, barber_id: int, visit_date: str, start_time: str, service_ids: list[int], comment: str = ""):
+def create_appointment(client_id, barber_id, visit_date, start_time, service_ids, comment=""):
     if not service_ids:
         return None, "Выберите хотя бы одну услугу"
+    if len(comment.strip()) > 255:
+        return None, "Комментарий не должен превышать 255 символов"
+
+    try:
+        visit_dt = datetime.strptime(visit_date, "%Y-%m-%d").date()
+        start_dt = datetime.strptime(f"{visit_date} {start_time}", "%Y-%m-%d %H:%M")
+    except ValueError:
+        return None, "Некорректный формат даты или времени"
+
+    if start_dt <= datetime.now():
+        return None, "Нельзя записаться на прошедшую дату или время"
 
     with get_connection() as conn:
         cur = conn.cursor()
+        cur.execute("SELECT [Активен] FROM [Мастера] WHERE [КодМастера] = ?", (barber_id,))
+        barber_row = cur.fetchone()
+        if not barber_row or not barber_row[0]:
+            return None, "Выбранный мастер недоступен"
+
         placeholders = ",".join("?" for _ in service_ids)
         cur.execute(
             f"SELECT [КодУслуги], [Цена], [ДлительностьМин] FROM [Услуги] WHERE [КодУслуги] IN ({placeholders})",
             tuple(service_ids),
         )
         services = cur.fetchall()
-        if not services:
-            return None, "Услуги не найдены"
+        if len(services) != len(set(service_ids)):
+            return None, "Некоторые из выбранных услуг не найдены"
 
         total_price = sum(float(s[1]) for s in services)
         total_min = sum(int(s[2]) for s in services)
 
-        start_dt = datetime.strptime(start_time, "%H:%M")
-        end_time = (start_dt + timedelta(minutes=total_min)).strftime("%H:%M")
-        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        end_dt = start_dt + timedelta(minutes=total_min)
+        if end_dt.date() != visit_dt:
+            return None, "Запись не может переходить на следующий день"
+        end_time = end_dt.strftime("%H:%M")
 
+        day_of_week = visit_dt.isoweekday()
+        cur.execute(
+            "SELECT [ВремяНачала], [ВремяКонца], [РабочийДень] "
+            "FROM [ГрафикМастеров] WHERE [КодМастера] = ? AND [ДеньНедели] = ?",
+            (barber_id, day_of_week),
+        )
+        sched = cur.fetchone()
+        if not sched or not sched[2]:
+            return None, "Мастер не работает в выбранный день недели"
+        if start_time < sched[0] or end_time > sched[1]:
+            return None, f"Выберите время в рамках смены мастера: с {sched[0]} до {sched[1]}"
+
+        cur.execute(
+            "SELECT [ВремяНачала], [ВремяОкончания] FROM [Записи] "
+            "WHERE [КодМастера] = ? AND [ДатаВизита] = ? AND [Статус] IN ('ожидает', 'подтверждена')",
+            (barber_id, visit_date),
+        )
+        for ex_start, ex_end in cur.fetchall():
+            if ex_start < end_time and start_time < ex_end:
+                return None, f"Время пересекается с другой записью ({ex_start}–{ex_end})"
+
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         cur.execute(
             "INSERT INTO [Записи] ([КодКлиента], [КодМастера], [ДатаВизита], [ВремяНачала], [ВремяОкончания], [Статус], [ИтоговаяСумма], [Комментарий], [ДатаСоздания]) "
             "VALUES (?, ?, ?, ?, ?, 'ожидает', ?, ?, ?)",
@@ -200,28 +259,94 @@ def create_appointment(client_id: int, barber_id: int, visit_date: str, start_ti
         return appt_id, None
 
 
-def update_appointment_status(appt_id: int, new_status: str, client_id=None, is_admin: bool = False):
+def update_appointment_status(appt_id, new_status, client_id=None, is_admin=False):
     allowed = {"ожидает", "подтверждена", "выполнена", "отменена"}
     if new_status not in allowed:
         return False, "Недопустимый статус"
 
     with get_connection() as conn:
         cur = conn.cursor()
-        cur.execute("SELECT [КодКлиента] FROM [Записи] WHERE [КодЗаписи] = ?", (appt_id,))
+        cur.execute("SELECT [КодКлиента], [Статус] FROM [Записи] WHERE [КодЗаписи] = ?", (appt_id,))
         row = cur.fetchone()
         if not row:
             return False, "Запись не найдена"
-        if not is_admin and (row[0] != client_id or new_status != "отменена"):
-            return False, "Недостаточно прав"
+        if not is_admin:
+            if row[0] != client_id or new_status != "отменена":
+                return False, "Недостаточно прав"
+            if row[1] not in ("ожидает", "подтверждена"):
+                return False, "Эту запись уже нельзя отменить"
 
         cur.execute("UPDATE [Записи] SET [Статус] = ? WHERE [КодЗаписи] = ?", (new_status, appt_id))
         conn.commit()
         return True, None
 
 
-def add_review(appt_id: int, client_id: int, rating: int, text: str):
+def update_appointment_details(appt_id, barber_id, visit_date, start_time, status, comment=""):
+    allowed = {"ожидает", "подтверждена", "выполнена", "отменена"}
+    if status not in allowed:
+        return False, "Недопустимый статус"
+    if len(comment.strip()) > 255:
+        return False, "Комментарий не должен превышать 255 символов"
+
+    try:
+        visit_dt = datetime.strptime(visit_date, "%Y-%m-%d").date()
+        start_dt = datetime.strptime(f"{visit_date} {start_time}", "%Y-%m-%d %H:%M")
+    except ValueError:
+        return False, "Некорректный формат даты или времени"
+
+    with get_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT [КодЗаписи] FROM [Записи] WHERE [КодЗаписи] = ?", (appt_id,))
+        if not cur.fetchone():
+            return False, "Запись не найдена"
+
+        cur.execute("SELECT [Активен] FROM [Мастера] WHERE [КодМастера] = ?", (barber_id,))
+        barber_row = cur.fetchone()
+        if not barber_row or not barber_row[0]:
+            return False, "Выбранный мастер недоступен"
+
+        cur.execute(
+            """
+            SELECT SUM(u.[ДлительностьМин])
+            FROM [УслугиВЗаписи] uvz
+            INNER JOIN [Услуги] u ON uvz.[КодУслуги] = u.[КодУслуги]
+            WHERE uvz.[КодЗаписи] = ?
+            """,
+            (appt_id,),
+        )
+        total_min = int(cur.fetchone()[0] or 30)
+        end_dt = start_dt + timedelta(minutes=total_min)
+        if end_dt.date() != visit_dt:
+            return False, "Запись не может переходить на следующий день"
+        end_time = end_dt.strftime("%H:%M")
+
+        if status in ("ожидает", "подтверждена"):
+            cur.execute(
+                "SELECT [ВремяНачала], [ВремяОкончания] FROM [Записи] "
+                "WHERE [КодМастера] = ? AND [ДатаВизита] = ? AND [КодЗаписи] <> ? AND [Статус] IN ('ожидает', 'подтверждена')",
+                (barber_id, visit_date, appt_id),
+            )
+            for ex_start, ex_end in cur.fetchall():
+                if ex_start < end_time and start_time < ex_end:
+                    return False, f"Время пересекается с другой записью ({ex_start}–{ex_end})"
+
+        cur.execute(
+            "UPDATE [Записи] SET [КодМастера] = ?, [ДатаВизита] = ?, [ВремяНачала] = ?, [ВремяОкончания] = ?, [Статус] = ?, [Комментарий] = ? "
+            "WHERE [КодЗаписи] = ?",
+            (barber_id, visit_date, start_time, end_time, status, comment.strip(), appt_id),
+        )
+        conn.commit()
+        return True, None
+
+
+def add_review(appt_id, client_id, rating, text):
     if rating < 1 or rating > 5:
         return False, "Оценка должна быть от 1 до 5"
+    text_clean = text.strip()
+    if len(text_clean) < 3:
+        return False, "Напишите текст отзыва (минимум 3 символа)"
+    if len(text_clean) > 1000:
+        return False, "Текст отзыва слишком длинный"
 
     with get_connection() as conn:
         cur = conn.cursor()
@@ -245,7 +370,113 @@ def add_review(appt_id: int, client_id: int, rating: int, text: str):
         cur.execute(
             "INSERT INTO [Отзывы] ([КодЗаписи], [КодКлиента], [КодМастера], [Оценка], [ТекстОтзыва], [ДатаОтзыва]) "
             "VALUES (?, ?, ?, ?, ?, ?)",
-            (appt_id, client_id, row[1], rating, text.strip(), now_str),
+            (appt_id, client_id, row[1], rating, text_clean, now_str),
         )
+        conn.commit()
+        return True, None
+
+
+def get_admin_stats():
+    with get_connection() as conn:
+        cur = conn.cursor()
+        total = cur.execute("SELECT COUNT(*) FROM [Записи]").fetchone()[0]
+        pending = cur.execute("SELECT COUNT(*) FROM [Записи] WHERE [Статус] = 'ожидает'").fetchone()[0]
+        completed = cur.execute("SELECT COUNT(*) FROM [Записи] WHERE [Статус] = 'выполнена'").fetchone()[0]
+        revenue = cur.execute(
+            "SELECT SUM([ИтоговаяСумма]) FROM [Записи] WHERE [Статус] = 'выполнена'"
+        ).fetchone()[0]
+        clients_count = cur.execute("SELECT COUNT(*) FROM [Клиенты] WHERE [Роль] = 'клиент'").fetchone()[0]
+        return {
+            "total_appointments": int(total or 0),
+            "pending_appointments": int(pending or 0),
+            "completed_appointments": int(completed or 0),
+            "revenue": float(revenue or 0),
+            "clients_count": int(clients_count or 0),
+        }
+
+
+def get_clients():
+    with get_connection() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT k.[КодКлиента], k.[ФИО], k.[Телефон], k.[Email], k.[ДатаРегистрации],
+                   (SELECT COUNT(*) FROM [Записи] z WHERE z.[КодКлиента] = k.[КодКлиента]) AS [Записей]
+            FROM [Клиенты] k
+            WHERE k.[Роль] = 'клиент'
+            ORDER BY k.[КодКлиента] DESC
+            """
+        )
+        rows = [_row_to_dict(cur, r) for r in cur.fetchall()]
+        for item in rows:
+            if isinstance(item.get("ДатаРегистрации"), str) and " " in item["ДатаРегистрации"]:
+                item["ДатаРегистрации"] = item["ДатаРегистрации"].split(" ")[0]
+        return rows
+
+
+def add_barber(full_name, specialization, experience_years, bio, work_days, start_time, end_time):
+    if not work_days:
+        return None, "Выберите хотя бы один рабочий день"
+    if start_time >= end_time:
+        return None, "Время начала смены должно быть меньше времени окончания"
+
+    with get_connection() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO [Мастера] ([ФИО], [Специализация], [СтажЛет], [Описание], [Активен]) "
+            "VALUES (?, ?, ?, ?, True)",
+            (full_name.strip(), specialization.strip(), experience_years, bio.strip()),
+        )
+        barber_id = int(cur.execute("SELECT @@IDENTITY").fetchone()[0])
+
+        for day in sorted(set(work_days)):
+            if 1 <= day <= 7:
+                cur.execute(
+                    "INSERT INTO [ГрафикМастеров] ([КодМастера], [ДеньНедели], [ВремяНачала], [ВремяКонца], [РабочийДень]) "
+                    "VALUES (?, ?, ?, ?, True)",
+                    (barber_id, day, start_time, end_time),
+                )
+        conn.commit()
+        return barber_id, None
+
+
+def toggle_barber_active(barber_id, active):
+    with get_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT [КодМастера] FROM [Мастера] WHERE [КодМастера] = ?", (barber_id,))
+        if not cur.fetchone():
+            return False, "Мастер не найден"
+        cur.execute("UPDATE [Мастера] SET [Активен] = ? WHERE [КодМастера] = ?", (bool(active), barber_id))
+        conn.commit()
+        return True, None
+
+
+def add_service(title, category, price, duration_min, description):
+    if price <= 0:
+        return None, "Цена должна быть больше 0"
+    if duration_min < 10 or duration_min > 300:
+        return None, "Длительность должна быть от 10 до 300 минут"
+
+    with get_connection() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO [Услуги] ([Название], [Категория], [Цена], [ДлительностьМин], [Описание]) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (title.strip(), category.strip(), float(price), int(duration_min), description.strip()),
+        )
+        svc_id = int(cur.execute("SELECT @@IDENTITY").fetchone()[0])
+        conn.commit()
+        return svc_id, None
+
+
+def update_service_price(service_id, new_price):
+    if new_price <= 0:
+        return False, "Цена должна быть больше 0"
+    with get_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT [КодУслуги] FROM [Услуги] WHERE [КодУслуги] = ?", (service_id,))
+        if not cur.fetchone():
+            return False, "Услуга не найдена"
+        cur.execute("UPDATE [Услуги] SET [Цена] = ? WHERE [КодУслуги] = ?", (float(new_price), service_id))
         conn.commit()
         return True, None
