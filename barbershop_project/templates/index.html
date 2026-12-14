@@ -171,7 +171,7 @@
     <div class="hero">
         <h2>Мужские стрижки и оформление бороды</h2>
         <p>Выберите услуги, удобного мастера и время визита онлайн.</p>
-        <a href="#booking"><button class="btn">Записаться</button></a>
+        <a href="#booking" id="heroAction"><button class="btn">Записаться</button></a>
     </div>
 
     <section id="services">
@@ -222,26 +222,162 @@
 
     <section id="cabinet" class="hidden">
         <h3 id="cabinetTitle">Мои записи</h3>
-        <div style="overflow-x:auto;">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Дата и время</th>
-                        <th>Клиент</th>
-                        <th>Мастер</th>
-                        <th>Услуги</th>
-                        <th>Сумма</th>
-                        <th>Статус</th>
-                        <th>Действия</th>
-                    </tr>
-                </thead>
-                <tbody id="appointmentsBody"></tbody>
-            </table>
+
+        <div id="adminPanel" class="hidden">
+            <div class="grid" id="adminStats" style="margin-bottom: 16px;"></div>
+            <div class="filters" id="adminTabs">
+                <button class="filter-btn active" onclick="switchAdminTab('appts', this)">Записи</button>
+                <button class="filter-btn" onclick="switchAdminTab('barbers', this)">Мастера</button>
+                <button class="filter-btn" onclick="switchAdminTab('services', this)">Услуги</button>
+                <button class="filter-btn" onclick="switchAdminTab('clients', this)">Клиенты</button>
+            </div>
+        </div>
+
+        <div id="tabAppts">
+            <div id="apptStatusFilters" class="filters hidden">
+                <button class="filter-btn active" onclick="setApptFilter('Все', this)">Все</button>
+                <button class="filter-btn" onclick="setApptFilter('ожидает', this)">Ожидают</button>
+                <button class="filter-btn" onclick="setApptFilter('подтверждена', this)">Подтверждённые</button>
+                <button class="filter-btn" onclick="setApptFilter('выполнена', this)">Выполненные</button>
+                <button class="filter-btn" onclick="setApptFilter('отменена', this)">Отменённые</button>
+            </div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Дата и время</th>
+                            <th>Клиент</th>
+                            <th>Мастер</th>
+                            <th>Услуги</th>
+                            <th>Сумма</th>
+                            <th>Статус</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody id="appointmentsBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="tabBarbers" class="hidden">
+            <h4 style="margin-bottom:10px;">Добавить мастера</h4>
+            <form onsubmit="addBarberSubmit(event)" style="margin-bottom:18px;">
+                <div class="form-grid">
+                    <div>
+                        <label>ФИО мастера</label>
+                        <input type="text" id="newBarberName" placeholder="Соколов Андрей Петрович" required>
+                    </div>
+                    <div>
+                        <label>Специализация</label>
+                        <select id="newBarberSpec">
+                            <option value="Барбер">Барбер</option>
+                            <option value="Топ-барбер">Топ-барбер</option>
+                            <option value="Бренд-барбер">Бренд-барбер</option>
+                            <option value="Младший барбер">Младший барбер</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Стаж (лет)</label>
+                        <input type="number" id="newBarberExp" min="0" max="50" value="2" required>
+                    </div>
+                    <div>
+                        <label>Начало смены</label>
+                        <input type="time" id="newBarberStart" value="10:00" required>
+                    </div>
+                    <div>
+                        <label>Конец смены</label>
+                        <input type="time" id="newBarberEnd" value="21:00" required>
+                    </div>
+                </div>
+                <div style="margin-bottom:10px;">
+                    <label>Рабочие дни:</label>
+                    <div class="filters" id="newBarberDays">
+                        <label class="check-item"><input type="checkbox" value="1" checked> Пн</label>
+                        <label class="check-item"><input type="checkbox" value="2" checked> Вт</label>
+                        <label class="check-item"><input type="checkbox" value="3" checked> Ср</label>
+                        <label class="check-item"><input type="checkbox" value="4" checked> Чт</label>
+                        <label class="check-item"><input type="checkbox" value="5" checked> Пт</label>
+                        <label class="check-item"><input type="checkbox" value="6"> Сб</label>
+                        <label class="check-item"><input type="checkbox" value="7"> Вс</label>
+                    </div>
+                </div>
+                <div style="margin-bottom:10px;">
+                    <label>Описание</label>
+                    <input type="text" id="newBarberBio" placeholder="Специализация и опыт работы">
+                </div>
+                <button type="submit" class="btn">Добавить мастера</button>
+                <div id="barberMsg" class="msg"></div>
+            </form>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr><th>ФИО</th><th>Специализация</th><th>Стаж</th><th>График</th><th>Статус</th><th>Действие</th></tr>
+                    </thead>
+                    <tbody id="adminBarbersBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="tabServices" class="hidden">
+            <h4 style="margin-bottom:10px;">Добавить услугу</h4>
+            <form onsubmit="addServiceSubmit(event)" style="margin-bottom:18px;">
+                <div class="form-grid">
+                    <div>
+                        <label>Название</label>
+                        <input type="text" id="newSvcTitle" placeholder="Стрижка бороды и усов" required>
+                    </div>
+                    <div>
+                        <label>Категория</label>
+                        <select id="newSvcCat">
+                            <option value="Стрижки">Стрижки</option>
+                            <option value="Борода">Борода</option>
+                            <option value="Комплексы">Комплексы</option>
+                            <option value="Уход">Уход</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Цена (₽)</label>
+                        <input type="number" id="newSvcPrice" min="100" step="50" value="1200" required>
+                    </div>
+                    <div>
+                        <label>Длительность (мин)</label>
+                        <input type="number" id="newSvcDur" min="15" max="240" step="15" value="45" required>
+                    </div>
+                </div>
+                <div style="margin-bottom:10px;">
+                    <label>Описание</label>
+                    <input type="text" id="newSvcDesc" placeholder="Краткое описание услуги">
+                </div>
+                <button type="submit" class="btn">Добавить услугу</button>
+                <div id="svcMsg" class="msg"></div>
+            </form>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr><th>Название</th><th>Категория</th><th>Длительность</th><th>Цена</th><th>Изменить цену</th></tr>
+                    </thead>
+                    <tbody id="adminServicesBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="tabClients" class="hidden">
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr><th>ФИО</th><th>Телефон</th><th>Email</th><th>Дата регистрации</th><th>Записей</th></tr>
+                    </thead>
+                    <tbody id="adminClientsBody"></tbody>
+                </table>
+            </div>
         </div>
     </section>
 
     <section id="reviews">
-        <h3>Отзывы клиентов</h3>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <h3 style="margin-bottom:0;">Отзывы клиентов</h3>
+            <button id="openReviewBtn" class="btn btn-sm hidden" onclick="openReviewModal()">Оставить отзыв</button>
+        </div>
         <div class="grid" id="reviewsGrid"></div>
     </section>
 </div>
@@ -254,8 +390,8 @@
         </div>
         <form id="loginForm" onsubmit="doLogin(event)">
             <div style="margin-bottom:10px;">
-                <label>Телефон</label>
-                <input type="text" id="loginPhone" placeholder="+79161112233" required>
+                <label>Телефон или логин</label>
+                <input type="text" id="loginPhone" placeholder="+79161112233 или админ" required>
             </div>
             <div style="margin-bottom:12px;">
                 <label>Пароль</label>
@@ -266,19 +402,19 @@
         <form id="regForm" class="hidden" onsubmit="doRegister(event)">
             <div style="margin-bottom:8px;">
                 <label>ФИО</label>
-                <input type="text" id="regName" required>
+                <input type="text" id="regName" placeholder="Иванов Иван Иванович" required>
             </div>
             <div style="margin-bottom:8px;">
                 <label>Телефон</label>
-                <input type="text" id="regPhone" placeholder="+79..." required>
+                <input type="tel" id="regPhone" placeholder="+79161112233" inputmode="tel" oninput="this.value=this.value.replace(/[^\d+\-\s()]/g,'')" required>
             </div>
             <div style="margin-bottom:8px;">
                 <label>Email</label>
-                <input type="email" id="regEmail">
+                <input type="email" id="regEmail" placeholder="example@mail.ru" required>
             </div>
             <div style="margin-bottom:12px;">
-                <label>Пароль</label>
-                <input type="password" id="regPass" required>
+                <label>Пароль (от 6 символов)</label>
+                <input type="password" id="regPass" minlength="6" required>
             </div>
             <button type="submit" class="btn" style="width:100%;">Зарегистрироваться</button>
         </form>
@@ -287,16 +423,87 @@
     </div>
 </div>
 
+<div class="modal-bg" id="editApptModal">
+    <div class="modal">
+        <h3>Редактировать запись</h3>
+        <form onsubmit="saveEditAppt(event)">
+            <input type="hidden" id="editApptId">
+            <div style="margin-bottom:8px;">
+                <label>Мастер</label>
+                <select id="editApptBarber" required></select>
+            </div>
+            <div style="margin-bottom:8px;">
+                <label>Дата визита</label>
+                <input type="date" id="editApptDate" required>
+            </div>
+            <div style="margin-bottom:8px;">
+                <label>Время начала</label>
+                <input type="time" id="editApptTime" required>
+            </div>
+            <div style="margin-bottom:8px;">
+                <label>Статус</label>
+                <select id="editApptStatus" required>
+                    <option value="ожидает">ожидает</option>
+                    <option value="подтверждена">подтверждена</option>
+                    <option value="выполнена">выполнена</option>
+                    <option value="отменена">отменена</option>
+                </select>
+            </div>
+            <div style="margin-bottom:12px;">
+                <label>Комментарий</label>
+                <input type="text" id="editApptComment">
+            </div>
+            <button type="submit" class="btn" style="width:100%;">Сохранить</button>
+        </form>
+        <div id="editApptMsg" class="msg err"></div>
+        <button class="btn btn-secondary btn-sm" style="margin-top:10px; width:100%;" onclick="closeEditAppt()">Закрыть</button>
+    </div>
+</div>
+
+<div class="modal-bg" id="reviewModal">
+    <div class="modal">
+        <h3>Оставить отзыв</h3>
+        <form onsubmit="submitReview(event)">
+            <div style="margin-bottom:8px;">
+                <label>Визит</label>
+                <select id="reviewApptId" required></select>
+            </div>
+            <div style="margin-bottom:8px;">
+                <label>Оценка</label>
+                <select id="reviewRating" required>
+                    <option value="5">5 — Отлично</option>
+                    <option value="4">4 — Хорошо</option>
+                    <option value="3">3 — Нормально</option>
+                    <option value="2">2 — Плохо</option>
+                    <option value="1">1 — Очень плохо</option>
+                </select>
+            </div>
+            <div style="margin-bottom:12px;">
+                <label>Текст отзыва</label>
+                <textarea id="reviewText" rows="3" placeholder="Поделитесь впечатлением о визите" minlength="3" maxlength="1000" required></textarea>
+            </div>
+            <button type="submit" class="btn" style="width:100%;">Отправить отзыв</button>
+        </form>
+        <div id="reviewMsg" class="msg err"></div>
+        <button class="btn btn-secondary btn-sm" style="margin-top:10px; width:100%;" onclick="closeReviewModal()">Закрыть</button>
+    </div>
+</div>
+
 <script>
 let allServices = [];
+let allAppointments = [];
 let currentCategory = "Все";
+let currentApptFilter = "Все";
 let currentUser = null;
 
 async function init() {
     await loadMe();
     await Promise.all([loadServices(), loadBarbers(), loadReviews()]);
-    const today = new Date().toISOString().split("T")[0];
-    document.getElementById("bookingDate").value = today;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const dateInput = document.getElementById("bookingDate");
+    dateInput.min = today;
+    dateInput.value = today;
 }
 
 async function loadMe() {
@@ -304,27 +511,57 @@ async function loadMe() {
     const data = await res.json();
     currentUser = data.user;
     renderUserState();
-    if (currentUser) loadAppointments();
+    if (currentUser) {
+        loadAppointments();
+        if (currentUser.Роль === "админ") loadAdminData();
+    }
 }
 
 function renderUserState() {
     const box = document.getElementById("userBox");
+    const bookingSection = document.getElementById("booking");
     const needAuth = document.getElementById("bookingNeedAuth");
     const form = document.getElementById("bookingForm");
     const cabinet = document.getElementById("cabinet");
+    const adminPanel = document.getElementById("adminPanel");
+    const apptFilters = document.getElementById("apptStatusFilters");
+    const heroAction = document.getElementById("heroAction");
+    const openReviewBtn = document.getElementById("openReviewBtn");
 
     if (currentUser) {
         box.innerHTML = `<span style="font-size:14px;">${currentUser.ФИО} (${currentUser.Роль})</span> <button class="btn btn-secondary btn-sm" onclick="logout()">Выйти</button>`;
-        needAuth.classList.add("hidden");
-        form.classList.remove("hidden");
         cabinet.classList.remove("hidden");
-        document.getElementById("cabinetTitle").textContent =
-            currentUser.Роль === "админ" ? "Все записи (панель администратора)" : "Мои записи";
+
+        if (currentUser.Роль === "админ") {
+            bookingSection.classList.add("hidden");
+            adminPanel.classList.remove("hidden");
+            apptFilters.classList.remove("hidden");
+            openReviewBtn.classList.add("hidden");
+            heroAction.href = "#cabinet";
+            heroAction.innerHTML = `<button class="btn">Панель администратора</button>`;
+            document.getElementById("cabinetTitle").textContent = "Панель администратора";
+        } else {
+            bookingSection.classList.remove("hidden");
+            needAuth.classList.add("hidden");
+            form.classList.remove("hidden");
+            adminPanel.classList.add("hidden");
+            apptFilters.classList.add("hidden");
+            openReviewBtn.classList.remove("hidden");
+            switchAdminTab("appts");
+            heroAction.href = "#booking";
+            heroAction.innerHTML = `<button class="btn">Записаться</button>`;
+            document.getElementById("cabinetTitle").textContent = "Мои записи";
+        }
     } else {
         box.innerHTML = `<button class="btn btn-sm" onclick="openAuth()">Войти</button>`;
+        bookingSection.classList.remove("hidden");
         needAuth.classList.remove("hidden");
         form.classList.add("hidden");
         cabinet.classList.add("hidden");
+        adminPanel.classList.add("hidden");
+        openReviewBtn.classList.add("hidden");
+        heroAction.href = "#booking";
+        heroAction.innerHTML = `<button class="btn">Записаться</button>`;
     }
 }
 
@@ -384,6 +621,9 @@ async function loadBarbers() {
     document.getElementById("bookingBarber").innerHTML = barbers.map(b =>
         `<option value="${b.КодМастера}">${b.ФИО} (${b.Специализация})</option>`
     ).join("");
+    document.getElementById("editApptBarber").innerHTML = barbers.map(b =>
+        `<option value="${b.КодМастера}">${b.ФИО} (${b.Специализация})</option>`
+    ).join("");
 }
 
 async function loadReviews() {
@@ -414,10 +654,31 @@ async function submitBooking(e) {
     msg.textContent = "";
 
     const service_ids = Array.from(document.querySelectorAll("#bookingServices input:checked")).map(c => Number(c.value));
+    if (service_ids.length === 0) {
+        msg.className = "msg err";
+        msg.textContent = "Выберите хотя бы одну услугу";
+        return;
+    }
+
+    const visitDate = document.getElementById("bookingDate").value;
+    const startTime = document.getElementById("bookingTime").value;
+    if (!visitDate || !startTime) {
+        msg.className = "msg err";
+        msg.textContent = "Укажите дату и время визита";
+        return;
+    }
+
+    const chosenDt = new Date(`${visitDate}T${startTime}:00`);
+    if (isNaN(chosenDt.getTime()) || chosenDt <= new Date()) {
+        msg.className = "msg err";
+        msg.textContent = "Нельзя записаться на прошедшую дату или время";
+        return;
+    }
+
     const body = {
         barber_id: Number(document.getElementById("bookingBarber").value),
-        visit_date: document.getElementById("bookingDate").value,
-        start_time: document.getElementById("bookingTime").value,
+        visit_date: visitDate,
+        start_time: startTime,
         service_ids,
         comment: document.getElementById("bookingComment").value
     };
@@ -443,18 +704,26 @@ async function submitBooking(e) {
 async function loadAppointments() {
     const res = await fetch("/api/appointments");
     if (!res.ok) return;
-    const rows = await res.json();
+    allAppointments = await res.json();
+    renderAppointments();
+}
+
+function setApptFilter(status, btn) {
+    currentApptFilter = status;
+    document.querySelectorAll("#apptStatusFilters .filter-btn").forEach(b => b.classList.remove("active"));
+    if (btn) btn.classList.add("active");
+    renderAppointments();
+}
+
+function renderAppointments() {
+    const rows = currentApptFilter === "Все"
+        ? allAppointments
+        : allAppointments.filter(a => a.Статус === currentApptFilter);
     const body = document.getElementById("appointmentsBody");
     body.innerHTML = rows.map(a => {
         let actions = "";
         if (currentUser.Роль === "админ") {
-            actions = `
-                <select onchange="changeStatus(${a.КодЗаписи}, this.value)" style="width:auto; padding:4px;">
-                    ${["ожидает","подтверждена","выполнена","отменена"].map(st =>
-                        `<option value="${st}" ${a.Статус === st ? "selected" : ""}>${st}</option>`
-                    ).join("")}
-                </select>
-            `;
+            actions = `<button class="btn btn-secondary btn-sm" onclick="openEditAppt(${a.КодЗаписи})">Изменить</button>`;
         } else {
             if (a.Статус === "ожидает" || a.Статус === "подтверждена") {
                 actions += `<button class="btn btn-danger btn-sm" onclick="changeStatus(${a.КодЗаписи}, 'отменена')">Отменить</button> `;
@@ -477,30 +746,283 @@ async function loadAppointments() {
     }).join("");
 }
 
+function openEditAppt(id) {
+    const a = allAppointments.find(x => x.КодЗаписи === id);
+    if (!a) return;
+    document.getElementById("editApptId").value = a.КодЗаписи;
+    document.getElementById("editApptBarber").value = a.КодМастера;
+    document.getElementById("editApptDate").value = a.ДатаВизита;
+    document.getElementById("editApptTime").value = a.ВремяНачала;
+    document.getElementById("editApptStatus").value = a.Статус;
+    document.getElementById("editApptComment").value = a.Комментарий || "";
+    document.getElementById("editApptMsg").textContent = "";
+    document.getElementById("editApptModal").classList.add("open");
+}
+
+function closeEditAppt() {
+    document.getElementById("editApptModal").classList.remove("open");
+}
+
+async function saveEditAppt(e) {
+    e.preventDefault();
+    const msg = document.getElementById("editApptMsg");
+    msg.textContent = "";
+    const id = Number(document.getElementById("editApptId").value);
+    const res = await fetch(`/api/appointments/${id}/update`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            barber_id: Number(document.getElementById("editApptBarber").value),
+            visit_date: document.getElementById("editApptDate").value,
+            start_time: document.getElementById("editApptTime").value,
+            status: document.getElementById("editApptStatus").value,
+            comment: document.getElementById("editApptComment").value
+        })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        msg.textContent = data.error || "Ошибка сохранения";
+        return;
+    }
+    closeEditAppt();
+    loadAppointments();
+    loadAdminStats();
+}
+
 async function changeStatus(id, status) {
     const res = await fetch(`/api/appointments/${id}/status`, {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({status})
     });
-    if (res.ok) loadAppointments();
+    if (res.ok) {
+        loadAppointments();
+        if (currentUser && currentUser.Роль === "админ") loadAdminStats();
+    }
 }
 
-async function leaveReview(apptId) {
-    const rating = prompt("Оценка от 1 до 5:", "5");
-    if (!rating) return;
-    const text = prompt("Ваш отзыв:", "");
-    if (text === null) return;
-    const res = await fetch("/api/reviews", {
+function switchAdminTab(tab, btn) {
+    const map = {appts: "tabAppts", barbers: "tabBarbers", services: "tabServices", clients: "tabClients"};
+    Object.values(map).forEach(id => document.getElementById(id).classList.add("hidden"));
+    document.getElementById(map[tab]).classList.remove("hidden");
+    if (btn) {
+        document.querySelectorAll("#adminTabs .filter-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+    }
+}
+
+async function loadAdminData() {
+    await Promise.all([loadAdminStats(), loadAdminBarbers(), loadAdminServices(), loadAdminClients()]);
+}
+
+async function loadAdminStats() {
+    const res = await fetch("/api/admin/stats");
+    if (!res.ok) return;
+    const s = await res.json();
+    document.getElementById("adminStats").innerHTML = `
+        <div class="card"><div class="muted">Всего записей</div><div class="price">${s.total_appointments}</div></div>
+        <div class="card"><div class="muted">Ожидают</div><div class="price">${s.pending_appointments}</div></div>
+        <div class="card"><div class="muted">Выполнено</div><div class="price">${s.completed_appointments}</div></div>
+        <div class="card"><div class="muted">Выручка</div><div class="price">${s.revenue} ₽</div></div>
+        <div class="card"><div class="muted">Клиентов</div><div class="price">${s.clients_count}</div></div>
+    `;
+}
+
+async function loadAdminBarbers() {
+    const res = await fetch("/api/admin/barbers");
+    if (!res.ok) return;
+    const barbers = await res.json();
+    document.getElementById("adminBarbersBody").innerHTML = barbers.map(b => `
+        <tr>
+            <td>${b.ФИО}</td>
+            <td>${b.Специализация}</td>
+            <td>${b.СтажЛет} лет</td>
+            <td class="muted">${b.График || "—"}</td>
+            <td><span class="badge ${b.Активен ? "выполнена" : "отменена"}">${b.Активен ? "активен" : "неактивен"}</span></td>
+            <td>
+                <button class="btn btn-sm ${b.Активен ? "btn-danger" : ""}" onclick="toggleBarber(${b.КодМастера}, ${!b.Активен})">
+                    ${b.Активен ? "Отключить" : "Включить"}
+                </button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+async function addBarberSubmit(e) {
+    e.preventDefault();
+    const msg = document.getElementById("barberMsg");
+    msg.className = "msg";
+    msg.textContent = "";
+
+    const work_days = Array.from(document.querySelectorAll("#newBarberDays input:checked")).map(c => Number(c.value));
+    const res = await fetch("/api/admin/barbers", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({appointment_id: apptId, rating: Number(rating), text})
+        body: JSON.stringify({
+            full_name: document.getElementById("newBarberName").value.trim(),
+            specialization: document.getElementById("newBarberSpec").value,
+            experience_years: Number(document.getElementById("newBarberExp").value),
+            start_time: document.getElementById("newBarberStart").value,
+            end_time: document.getElementById("newBarberEnd").value,
+            work_days,
+            bio: document.getElementById("newBarberBio").value.trim()
+        })
     });
     const data = await res.json();
     if (!res.ok) {
-        alert(data.error || "Ошибка");
+        msg.className = "msg err";
+        msg.textContent = data.error || "Ошибка добавления";
         return;
     }
+    msg.textContent = "Мастер добавлен в базу данных.";
+    document.getElementById("newBarberName").value = "";
+    document.getElementById("newBarberBio").value = "";
+    loadAdminBarbers();
+    loadBarbers();
+}
+
+async function toggleBarber(id, active) {
+    const res = await fetch(`/api/admin/barbers/${id}/toggle`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({active})
+    });
+    if (res.ok) {
+        loadAdminBarbers();
+        loadBarbers();
+    }
+}
+
+async function loadAdminServices() {
+    const res = await fetch("/api/services");
+    if (!res.ok) return;
+    const svcs = await res.json();
+    document.getElementById("adminServicesBody").innerHTML = svcs.map(s => `
+        <tr>
+            <td>${s.Название}</td>
+            <td>${s.Категория}</td>
+            <td>${s.ДлительностьМин} мин</td>
+            <td>${s.Цена} ₽</td>
+            <td>
+                <button class="btn btn-sm" onclick="editServicePrice(${s.КодУслуги}, ${s.Цена})">Изменить цену</button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+async function addServiceSubmit(e) {
+    e.preventDefault();
+    const msg = document.getElementById("svcMsg");
+    msg.className = "msg";
+    msg.textContent = "";
+
+    const res = await fetch("/api/admin/services", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            title: document.getElementById("newSvcTitle").value.trim(),
+            category: document.getElementById("newSvcCat").value,
+            price: Number(document.getElementById("newSvcPrice").value),
+            duration_min: Number(document.getElementById("newSvcDur").value),
+            description: document.getElementById("newSvcDesc").value.trim()
+        })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        msg.className = "msg err";
+        msg.textContent = data.error || "Ошибка добавления";
+        return;
+    }
+    msg.textContent = "Услуга добавлена в базу данных.";
+    document.getElementById("newSvcTitle").value = "";
+    document.getElementById("newSvcDesc").value = "";
+    loadAdminServices();
+    loadServices();
+}
+
+async function editServicePrice(id, currentPrice) {
+    const val = prompt("Новая цена (₽):", String(currentPrice));
+    if (val === null) return;
+    const price = Number(val);
+    if (!price || price <= 0) {
+        alert("Введите корректную цену");
+        return;
+    }
+    const res = await fetch(`/api/admin/services/${id}/price`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({price})
+    });
+    if (res.ok) {
+        loadAdminServices();
+        loadServices();
+    }
+}
+
+async function loadAdminClients() {
+    const res = await fetch("/api/admin/clients");
+    if (!res.ok) return;
+    const clients = await res.json();
+    document.getElementById("adminClientsBody").innerHTML = clients.map(c => `
+        <tr>
+            <td>${c.ФИО}</td>
+            <td>${c.Телефон}</td>
+            <td>${c.Email || "—"}</td>
+            <td>${c.ДатаРегистрации || "—"}</td>
+            <td>${c.Записей}</td>
+        </tr>
+    `).join("");
+}
+
+async function leaveReview(apptId) {
+    openReviewModal(apptId);
+}
+
+function openReviewModal(preselectApptId = null) {
+    const msg = document.getElementById("reviewMsg");
+    msg.textContent = "";
+    const eligible = allAppointments.filter(a => a.Статус === "выполнена" && !a.ЕстьОтзыв);
+    if (eligible.length === 0) {
+        alert("Отзыв можно оставить только после завершённого визита (или вы уже оставили отзывы на все выполненные записи).");
+        return;
+    }
+    const sel = document.getElementById("reviewApptId");
+    sel.innerHTML = eligible.map(a =>
+        `<option value="${a.КодЗаписи}">${a.ДатаВизита} ${a.ВремяНачала} — ${a.Мастер} (${a.Услуги})</option>`
+    ).join("");
+    if (preselectApptId) sel.value = String(preselectApptId);
+    document.getElementById("reviewRating").value = "5";
+    document.getElementById("reviewText").value = "";
+    document.getElementById("reviewModal").classList.add("open");
+}
+
+function closeReviewModal() {
+    document.getElementById("reviewModal").classList.remove("open");
+}
+
+async function submitReview(e) {
+    e.preventDefault();
+    const msg = document.getElementById("reviewMsg");
+    msg.textContent = "";
+    const apptId = Number(document.getElementById("reviewApptId").value);
+    const rating = Number(document.getElementById("reviewRating").value);
+    const text = document.getElementById("reviewText").value.trim();
+
+    if (text.length < 3) {
+        msg.textContent = "Напишите текст отзыва (минимум 3 символа)";
+        return;
+    }
+    const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({appointment_id: apptId, rating, text})
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        msg.textContent = data.error || "Ошибка отправки отзыва";
+        return;
+    }
+    closeReviewModal();
     loadAppointments();
     loadReviews();
 }
@@ -541,29 +1063,65 @@ async function doLogin(e) {
     closeAuth();
     renderUserState();
     loadAppointments();
+    if (currentUser.Роль === "админ") loadAdminData();
 }
 
 async function doRegister(e) {
     e.preventDefault();
+    const msg = document.getElementById("authMsg");
+    msg.textContent = "";
+
+    const fullName = document.getElementById("regName").value.trim().replace(/\s+/g, " ");
+    const phone = document.getElementById("regPhone").value.trim();
+    const email = document.getElementById("regEmail").value.trim().toLowerCase();
+    const password = document.getElementById("regPass").value;
+
+    const parts = fullName.split(" ");
+    const cyrWord = /^[А-ЯЁа-яё-]{2,30}$/;
+    const hasVowel = /[аеёиоуыэюя]/i;
+    if (parts.length < 2 || parts.length > 3 || !parts.every(p => cyrWord.test(p) && hasVowel.test(p))) {
+        msg.textContent = "Укажите настоящее ФИО кириллицей (например, Иванов Иван Иванович)";
+        return;
+    }
+
+    const digits = phone.replace(/[\s\-()]/g, "");
+    if (!/^(\+7|8)\d{10}$/.test(digits)) {
+        msg.textContent = "Введите полный номер телефона (например, +79161112233)";
+        return;
+    }
+
+    const allowedDomains = ["mail.ru", "bk.ru", "inbox.ru", "list.ru", "gmail.com", "yandex.ru", "ya.ru", "outlook.com", "icloud.com", "rambler.ru"];
+    const emailMatch = email.match(/^[a-z0-9._%+-]+@([a-z0-9.-]+\.[a-z]{2,})$/);
+    if (!emailMatch || !allowedDomains.includes(emailMatch[1])) {
+        msg.textContent = "Введите почту по образцу: example@mail.ru или example@gmail.com";
+        return;
+    }
+
+    if (password.length < 6) {
+        msg.textContent = "Пароль должен быть не короче 6 символов";
+        return;
+    }
+
     const res = await fetch("/api/register", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
-            full_name: document.getElementById("regName").value,
-            phone: document.getElementById("regPhone").value,
-            email: document.getElementById("regEmail").value,
-            password: document.getElementById("regPass").value
+            full_name: fullName,
+            phone: phone,
+            email: email,
+            password: password
         })
     });
     const data = await res.json();
     if (!res.ok) {
-        document.getElementById("authMsg").textContent = data.error || "Ошибка регистрации";
+        msg.textContent = data.error || "Ошибка регистрации";
         return;
     }
     currentUser = data.user;
     closeAuth();
     renderUserState();
     loadAppointments();
+    if (currentUser.Роль === "админ") loadAdminData();
 }
 
 async function logout() {
