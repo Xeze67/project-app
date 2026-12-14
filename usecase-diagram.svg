@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="580" viewBox="0 0 960 580">
+<rect width="960" height="580" fill="#ffffff"/>
+<line x1="840" y1="285" x2="705" y2="390" stroke="#667085" stroke-width="1.3"/>
+<line x1="840" y1="285" x2="705" y2="300" stroke="#667085" stroke-width="1.3"/>
+<line x1="840" y1="285" x2="705" y2="210" stroke="#667085" stroke-width="1.3"/>
+<line x1="840" y1="285" x2="705" y2="120" stroke="#667085" stroke-width="1.3"/>
+<line x1="120" y1="375" x2="295" y2="455" stroke="#667085" stroke-width="1.3"/>
+<line x1="120" y1="375" x2="295" y2="395" stroke="#667085" stroke-width="1.3"/>
+<line x1="120" y1="375" x2="295" y2="335" stroke="#667085" stroke-width="1.3"/>
+<line x1="120" y1="375" x2="295" y2="270" stroke="#667085" stroke-width="1.3"/>
+<line x1="120" y1="145" x2="295" y2="270" stroke="#667085" stroke-width="1.3"/>
+<line x1="120" y1="145" x2="295" y2="210" stroke="#667085" stroke-width="1.3"/>
+<line x1="120" y1="145" x2="295" y2="150" stroke="#667085" stroke-width="1.3"/>
+<line x1="120" y1="145" x2="295" y2="90" stroke="#667085" stroke-width="1.3"/>
+<style>
+  .sys { fill: #f8f9fa; stroke: #3b4252; stroke-width: 1.5; }
+  .uc { fill: #ffffff; stroke: #3b4252; stroke-width: 1.3; }
+  .txt { font: 13px "Segoe UI", Arial, sans-serif; fill: #1f2328; text-anchor: middle; }
+  .ttl { font: bold 15px "Segoe UI", Arial, sans-serif; fill: #181a1f; text-anchor: middle; }
+  .act { font: bold 13px "Segoe UI", Arial, sans-serif; fill: #181a1f; text-anchor: middle; }
+</style>
+<rect x="210" y="24" width="540" height="530" rx="8" class="sys"/>
+<text x="480" y="48" class="ttl">ИС «Барбершоп»</text>
+<circle cx="95" cy="110" r="14" fill="none" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="95" y1="124" x2="95" y2="156" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="77" y1="136" x2="113" y2="136" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="95" y1="156" x2="81" y2="180" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="95" y1="156" x2="109" y2="180" stroke="#181a1f" stroke-width="1.8"/>
+<text x="95" y="200" class="act">Посетитель</text>
+<circle cx="95" cy="340" r="14" fill="none" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="95" y1="354" x2="95" y2="386" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="77" y1="366" x2="113" y2="366" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="95" y1="386" x2="81" y2="410" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="95" y1="386" x2="109" y2="410" stroke="#181a1f" stroke-width="1.8"/>
+<text x="95" y="430" class="act">Клиент</text>
+<circle cx="865" cy="250" r="14" fill="none" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="865" y1="264" x2="865" y2="296" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="847" y1="276" x2="883" y2="276" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="865" y1="296" x2="851" y2="320" stroke="#181a1f" stroke-width="1.8"/>
+<line x1="865" y1="296" x2="879" y2="320" stroke="#181a1f" stroke-width="1.8"/>
+<text x="865" y="340" class="act">Администратор</text>
+<ellipse cx="430" cy="90" rx="135" ry="22" class="uc"/>
+<text x="430" y="95" class="txt">Просмотр услуг и цен</text>
+<ellipse cx="430" cy="150" rx="135" ry="22" class="uc"/>
+<text x="430" y="155" class="txt">Просмотр мастеров и графика</text>
+<ellipse cx="430" cy="210" rx="135" ry="22" class="uc"/>
+<text x="430" y="215" class="txt">Просмотр отзывов</text>
+<ellipse cx="430" cy="270" rx="135" ry="22" class="uc"/>
+<text x="430" y="275" class="txt">Регистрация и вход</text>
+<ellipse cx="430" cy="335" rx="135" ry="22" class="uc"/>
+<text x="430" y="340" class="txt">Онлайн-запись на приём</text>
+<ellipse cx="430" cy="395" rx="135" ry="22" class="uc"/>
+<text x="430" y="400" class="txt">Отмена своей записи</text>
+<ellipse cx="430" cy="455" rx="135" ry="22" class="uc"/>
+<text x="430" y="460" class="txt">Публикация отзыва</text>
+<ellipse cx="570" cy="120" rx="135" ry="22" class="uc"/>
+<text x="570" y="125" class="txt">Управление записями</text>
+<ellipse cx="570" cy="210" rx="135" ry="22" class="uc"/>
+<text x="570" y="215" class="txt">Добавление и отключение мастеров</text>
+<ellipse cx="570" cy="300" rx="135" ry="22" class="uc"/>
+<text x="570" y="305" class="txt">Добавление и изменение услуг</text>
+<ellipse cx="570" cy="390" rx="135" ry="22" class="uc"/>
+<text x="570" y="395" class="txt">Просмотр клиентов и выручки</text>
+</svg>
