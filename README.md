@@ -5,10 +5,10 @@
 ## Структура проекта
 
 - `barbershop.accdb` — база данных Microsoft Access
-- `create_db.py` — скрипт создания и заполнения БД
 - `Диаграммы.mdj` — ER-диаграмма (StarUML)
 - `Словесное описание предметной области.docx` — описание сущностей и связей
-- `barbershop_project/` — веб-приложение на Flask (`app.py`, `database.py`, `templates/index.html`)
+- `ссылка на github.txt` — ссылка на репозиторий
+- `barbershop_project/` — веб-приложение на Flask (`app.py`, `database.py`, `check_bd.py`, `create_db.py`, `templates/index.html`)
 
 ## Таблицы базы данных
 
