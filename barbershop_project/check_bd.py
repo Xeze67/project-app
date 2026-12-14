@@ -2,9 +2,7 @@ import os
 import pyodbc
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT_DB = os.path.join(os.path.dirname(BASE_DIR), "barbershop.accdb")
-LOCAL_DB = os.path.join(BASE_DIR, "barbershop.accdb")
-DB_PATH = ROOT_DB if os.path.exists(ROOT_DB) else LOCAL_DB
+DB_PATH = os.path.join(BASE_DIR, "barbershop.accdb")
 
 
 def main():

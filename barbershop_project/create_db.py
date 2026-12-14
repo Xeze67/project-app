@@ -2,14 +2,14 @@ import os
 import win32com.client
 import pyodbc
 
-DB_PATH = os.path.abspath("barbershop.accdb")
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "barbershop.accdb")
 CONN_STR = (
     r"DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};"
     f"DBQ={DB_PATH};"
 )
 
 
-def create_empty_accdb(path: str) -> None:
+def create_empty_accdb(path):
     if os.path.exists(path):
         os.remove(path)
     catalog = win32com.client.Dispatch("ADOX.Catalog")
@@ -17,7 +17,7 @@ def create_empty_accdb(path: str) -> None:
     catalog = None
 
 
-def create_tables(cursor) -> None:
+def create_tables(cursor):
     cursor.execute("""
         CREATE TABLE [Клиенты] (
             [КодКлиента] COUNTER PRIMARY KEY,
@@ -116,18 +116,18 @@ def create_tables(cursor) -> None:
     """)
 
 
-def seed_data(cursor) -> None:
+def seed_data(cursor):
     clients = [
-        ("Администратор", "+79000000000", "admin@barber.ru", "admin123", "админ", "2026-09-01 10:00:00"),
-        ("Иванов Алексей Сергеевич", "+79161112233", "alexey.iv@mail.ru", "123456", "клиент", "2026-09-15 14:20:00"),
-        ("Петров Дмитрий Андреевич", "+79263334455", "d.petrov@yandex.ru", "123456", "клиент", "2026-09-22 18:10:00"),
-        ("Соколов Максим Игоревич", "+79035556677", "sokolov.m@gmail.com", "123456", "клиент", "2026-10-02 11:45:00"),
-        ("Козлов Артём Владимирович", "+79157778899", "artem.k@mail.ru", "123456", "клиент", "2026-10-08 16:05:00"),
-        ("Смирнов Никита Павлович", "+79251234567", "nikita.sm@yandex.ru", "123456", "клиент", "2026-10-14 12:30:00"),
-        ("Кузнецов Владислав Олегович", "+79109876543", "vlad.kuz@mail.ru", "123456", "клиент", "2026-10-21 19:15:00"),
-        ("Попов Евгений Николаевич", "+79052345678", "popov.evg@gmail.com", "123456", "клиент", "2026-11-01 10:50:00"),
-        ("Васильев Роман Денисович", "+79163456789", "roman.vas@yandex.ru", "123456", "клиент", "2026-11-05 17:25:00"),
-        ("Михайлов Илья Алексеевич", "+79264567890", "ilya.mikh@mail.ru", "123456", "клиент", "2026-11-11 13:40:00"),
+        ("Администратор", "админ", "admin@barber.ru", "админ", "админ", "2026-09-01"),
+        ("Иванов Алексей Сергеевич", "+79161112233", "alexey.iv@mail.ru", "123456", "клиент", "2026-09-15"),
+        ("Петров Дмитрий Андреевич", "+79263334455", "d.petrov@yandex.ru", "123456", "клиент", "2026-09-22"),
+        ("Соколов Максим Игоревич", "+79035556677", "sokolov.m@gmail.com", "123456", "клиент", "2026-10-02"),
+        ("Козлов Артём Владимирович", "+79157778899", "artem.k@mail.ru", "123456", "клиент", "2026-10-08"),
+        ("Смирнов Никита Павлович", "+79251234567", "nikita.sm@yandex.ru", "123456", "клиент", "2026-10-14"),
+        ("Кузнецов Владислав Олегович", "+79109876543", "vlad.kuz@mail.ru", "123456", "клиент", "2026-10-21"),
+        ("Попов Евгений Николаевич", "+79052345678", "popov.evg@gmail.com", "123456", "клиент", "2026-11-01"),
+        ("Васильев Роман Денисович", "+79163456789", "roman.vas@yandex.ru", "123456", "клиент", "2026-11-05"),
+        ("Михайлов Илья Алексеевич", "+79264567890", "ilya.mikh@mail.ru", "123456", "клиент", "2026-11-11"),
     ]
     cursor.executemany(
         "INSERT INTO [Клиенты] ([ФИО], [Телефон], [Email], [Пароль], [Роль], [ДатаРегистрации]) VALUES (?, ?, ?, ?, ?, ?)",
@@ -231,7 +231,7 @@ def seed_data(cursor) -> None:
     )
 
 
-def main() -> None:
+def main():
     create_empty_accdb(DB_PATH)
     conn = pyodbc.connect(CONN_STR)
     try:
