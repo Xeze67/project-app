@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Барбершоп — Онлайн-запись</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f4f4f6;
+            color: #1f2328;
+            line-height: 1.5;
+        }
+        header {
+            background: #181a1f;
+            color: #fff;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        header h1 { font-size: 20px; letter-spacing: 0.5px; }
+        nav { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+        nav a { color: #d0d5dd; text-decoration: none; font-size: 14px; }
+        nav a:hover { color: #fff; }
+        .btn {
+            background: #c88a3b;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn:hover { background: #b0762e; }
+        .btn-secondary { background: #3b4252; }
+        .btn-secondary:hover { background: #2e3440; }
+        .btn-danger { background: #c93b3b; }
+        .btn-danger:hover { background: #a82e2e; }
+        .btn-sm { padding: 5px 10px; font-size: 13px; }
+        .container { max-width: 1080px; margin: 24px auto; padding: 0 16px; }
+        .hero {
+            background: #23262d;
+            color: #fff;
+            padding: 32px;
+            border-radius: 10px;
+            margin-bottom: 24px;
+        }
+        .hero h2 { font-size: 26px; margin-bottom: 8px; }
+        .hero p { color: #cbd5e1; margin-bottom: 16px; }
+        section {
+            background: #fff;
+            border-radius: 10px;
+            padding: 22px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+        }
+        section h3 { font-size: 19px; margin-bottom: 14px; }
+        .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+        .filter-btn {
+            background: #eceef2;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .filter-btn.active { background: #181a1f; color: #fff; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 14px;
+        }
+        .card {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .card h4 { font-size: 16px; }
+        .muted { color: #667085; font-size: 13px; }
+        .price { font-weight: 600; color: #b0762e; font-size: 15px; }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+        input, select, textarea {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #d0d5dd;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+        .services-check {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .check-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid #e5e7eb;
+            padding: 8px 10px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .check-item input { width: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e5e7eb; }
+        th { color: #667085; font-weight: 600; font-size: 13px; }
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            background: #eceef2;
+        }
+        .badge.выполнена { background: #d1fae5; color: #065f46; }
+        .badge.подтверждена { background: #dbeafe; color: #1e40af; }
+        .badge.ожидает { background: #fef3c7; color: #92400e; }
+        .badge.отменена { background: #fee2e2; color: #991b1b; }
+        .msg { margin-top: 10px; font-size: 14px; color: #b0762e; }
+        .msg.err { color: #c93b3b; }
+        .hidden { display: none; }
+        .modal-bg {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-bg.open { display: flex; }
+        .modal {
+            background: #fff;
+            border-radius: 10px;
+            padding: 22px;
+            width: 100%;
+            max-width: 380px;
+        }
+        .modal h3 { margin-bottom: 12px; }
+        .modal-tabs { display: flex; gap: 10px; margin-bottom: 14px; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>БАРБЕРШОП</h1>
+    <nav>
+        <a href="#services">Услуги</a>
+        <a href="#barbers">Мастера</a>
+        <a href="#booking">Запись</a>
+        <a href="#reviews">Отзывы</a>
+        <span id="userBox"></span>
+    </nav>
+</header>
+
+<div class="container">
+    <div class="hero">
+        <h2>Мужские стрижки и оформление бороды</h2>
+        <p>Выберите услуги, удобного мастера и время визита онлайн.</p>
+        <a href="#booking"><button class="btn">Записаться</button></a>
+    </div>
+
+    <section id="services">
+        <h3>Услуги и цены</h3>
+        <div class="filters" id="categoryFilters"></div>
+        <div class="grid" id="servicesGrid"></div>
+    </section>
+
+    <section id="barbers">
+        <h3>Наши мастера</h3>
+        <div class="grid" id="barbersGrid"></div>
+    </section>
+
+    <section id="booking">
+        <h3>Онлайн-запись</h3>
+        <div id="bookingNeedAuth" class="muted">
+            Чтобы оформить запись, войдите или зарегистрируйтесь.
+            <button class="btn btn-sm" style="margin-left: 8px;" onclick="openAuth()">Войти</button>
+        </div>
+        <form id="bookingForm" class="hidden" onsubmit="submitBooking(event)">
+            <label>Выберите услуги:</label>
+            <div class="services-check" id="bookingServices"></div>
+            <div class="form-grid">
+                <div>
+                    <label>Мастер</label>
+                    <select id="bookingBarber" required></select>
+                </div>
+                <div>
+                    <label>Дата визита</label>
+                    <input type="date" id="bookingDate" required>
+                </div>
+                <div>
+                    <label>Время</label>
+                    <input type="time" id="bookingTime" value="12:00" required>
+                </div>
+            </div>
+            <div style="margin-bottom: 12px;">
+                <label>Комментарий</label>
+                <input type="text" id="bookingComment" placeholder="Пожелания по стрижке">
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div>Итого: <strong id="bookingTotal">0 ₽</strong></div>
+                <button type="submit" class="btn">Подтвердить запись</button>
+            </div>
+            <div id="bookingMsg" class="msg"></div>
+        </form>
+    </section>
+
+    <section id="cabinet" class="hidden">
+        <h3 id="cabinetTitle">Мои записи</h3>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Дата и время</th>
+                        <th>Клиент</th>
+                        <th>Мастер</th>
+                        <th>Услуги</th>
+                        <th>Сумма</th>
+                        <th>Статус</th>
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody id="appointmentsBody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="reviews">
+        <h3>Отзывы клиентов</h3>
+        <div class="grid" id="reviewsGrid"></div>
+    </section>
+</div>
+
+<div class="modal-bg" id="authModal">
+    <div class="modal">
+        <div class="modal-tabs">
+            <button class="filter-btn active" id="tabLogin" onclick="switchAuthTab('login')">Вход</button>
+            <button class="filter-btn" id="tabReg" onclick="switchAuthTab('reg')">Регистрация</button>
+        </div>
+        <form id="loginForm" onsubmit="doLogin(event)">
+            <div style="margin-bottom:10px;">
+                <label>Телефон</label>
+                <input type="text" id="loginPhone" placeholder="+79161112233" required>
+            </div>
+            <div style="margin-bottom:12px;">
+                <label>Пароль</label>
+                <input type="password" id="loginPass" required>
+            </div>
+            <button type="submit" class="btn" style="width:100%;">Войти</button>
+        </form>
+        <form id="regForm" class="hidden" onsubmit="doRegister(event)">
+            <div style="margin-bottom:8px;">
+                <label>ФИО</label>
+                <input type="text" id="regName" required>
+            </div>
+            <div style="margin-bottom:8px;">
+                <label>Телефон</label>
+                <input type="text" id="regPhone" placeholder="+79..." required>
+            </div>
+            <div style="margin-bottom:8px;">
+                <label>Email</label>
+                <input type="email" id="regEmail">
+            </div>
+            <div style="margin-bottom:12px;">
+                <label>Пароль</label>
+                <input type="password" id="regPass" required>
+            </div>
+            <button type="submit" class="btn" style="width:100%;">Зарегистрироваться</button>
+        </form>
+        <div id="authMsg" class="msg err"></div>
+        <button class="btn btn-secondary btn-sm" style="margin-top:10px; width:100%;" onclick="closeAuth()">Закрыть</button>
+    </div>
+</div>
+
+<script>
+let allServices = [];
+let currentCategory = "Все";
+let currentUser = null;
+
+async function init() {
+    await loadMe();
+    await Promise.all([loadServices(), loadBarbers(), loadReviews()]);
+    const today = new Date().toISOString().split("T")[0];
+    document.getElementById("bookingDate").value = today;
+}
+
+async function loadMe() {
+    const res = await fetch("/api/me");
+    const data = await res.json();
+    currentUser = data.user;
+    renderUserState();
+    if (currentUser) loadAppointments();
+}
+
+function renderUserState() {
+    const box = document.getElementById("userBox");
+    const needAuth = document.getElementById("bookingNeedAuth");
+    const form = document.getElementById("bookingForm");
+    const cabinet = document.getElementById("cabinet");
+
+    if (currentUser) {
+        box.innerHTML = `<span style="font-size:14px;">${currentUser.ФИО} (${currentUser.Роль})</span> <button class="btn btn-secondary btn-sm" onclick="logout()">Выйти</button>`;
+        needAuth.classList.add("hidden");
+        form.classList.remove("hidden");
+        cabinet.classList.remove("hidden");
+        document.getElementById("cabinetTitle").textContent =
+            currentUser.Роль === "админ" ? "Все записи (панель администратора)" : "Мои записи";
+    } else {
+        box.innerHTML = `<button class="btn btn-sm" onclick="openAuth()">Войти</button>`;
+        needAuth.classList.remove("hidden");
+        form.classList.add("hidden");
+        cabinet.classList.add("hidden");
+    }
+}
+
+async function loadServices() {
+    const res = await fetch("/api/services");
+    allServices = await res.json();
+    const cats = ["Все", ...new Set(allServices.map(s => s.Категория))];
+    const filters = document.getElementById("categoryFilters");
+    filters.innerHTML = cats.map(c =>
+        `<button class="filter-btn ${c === currentCategory ? "active" : ""}" onclick="setCategory('${c}')">${c}</button>`
+    ).join("");
+    renderServices();
+
+    const checkBox = document.getElementById("bookingServices");
+    checkBox.innerHTML = allServices.map(s => `
+        <label class="check-item">
+            <input type="checkbox" value="${s.КодУслуги}" data-price="${s.Цена}" onchange="calcTotal()">
+            <span>${s.Название} — ${s.Цена} ₽</span>
+        </label>
+    `).join("");
+}
+
+function setCategory(cat) {
+    currentCategory = cat;
+    loadServices();
+}
+
+function renderServices() {
+    const grid = document.getElementById("servicesGrid");
+    const items = currentCategory === "Все" ? allServices : allServices.filter(s => s.Категория === currentCategory);
+    grid.innerHTML = items.map(s => `
+        <div class="card">
+            <div>
+                <div class="muted">${s.Категория} • ${s.ДлительностьМин} мин</div>
+                <h4>${s.Название}</h4>
+                <p class="muted" style="margin-top:4px;">${s.Описание || ""}</p>
+            </div>
+            <div class="price">${s.Цена} ₽</div>
+        </div>
+    `).join("");
+}
+
+async function loadBarbers() {
+    const res = await fetch("/api/barbers");
+    const barbers = await res.json();
+    document.getElementById("barbersGrid").innerHTML = barbers.map(b => `
+        <div class="card">
+            <div>
+                <div class="muted">${b.Специализация} • стаж ${b.СтажЛет} лет</div>
+                <h4>${b.ФИО}</h4>
+                <p class="muted" style="margin-top:4px;">${b.Описание || ""}</p>
+            </div>
+            <div class="muted">График: ${b.График || "по уточнению"}</div>
+        </div>
+    `).join("");
+
+    document.getElementById("bookingBarber").innerHTML = barbers.map(b =>
+        `<option value="${b.КодМастера}">${b.ФИО} (${b.Специализация})</option>`
+    ).join("");
+}
+
+async function loadReviews() {
+    const res = await fetch("/api/reviews");
+    const reviews = await res.json();
+    document.getElementById("reviewsGrid").innerHTML = reviews.map(r => `
+        <div class="card">
+            <div>
+                <div class="price">Оценка: ${r.Оценка} / 5</div>
+                <p style="margin-top:6px;">${r.ТекстОтзыва}</p>
+            </div>
+            <div class="muted">${r.Клиент} • мастер: ${r.Мастер}</div>
+        </div>
+    `).join("");
+}
+
+function calcTotal() {
+    const checked = document.querySelectorAll("#bookingServices input:checked");
+    let sum = 0;
+    checked.forEach(c => sum += Number(c.dataset.price));
+    document.getElementById("bookingTotal").textContent = sum + " ₽";
+}
+
+async function submitBooking(e) {
+    e.preventDefault();
+    const msg = document.getElementById("bookingMsg");
+    msg.className = "msg";
+    msg.textContent = "";
+
+    const service_ids = Array.from(document.querySelectorAll("#bookingServices input:checked")).map(c => Number(c.value));
+    const body = {
+        barber_id: Number(document.getElementById("bookingBarber").value),
+        visit_date: document.getElementById("bookingDate").value,
+        start_time: document.getElementById("bookingTime").value,
+        service_ids,
+        comment: document.getElementById("bookingComment").value
+    };
+
+    const res = await fetch("/api/appointments", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        msg.className = "msg err";
+        msg.textContent = data.error || "Ошибка записи";
+        return;
+    }
+    msg.textContent = "Запись успешно создана.";
+    document.querySelectorAll("#bookingServices input:checked").forEach(c => c.checked = false);
+    document.getElementById("bookingComment").value = "";
+    calcTotal();
+    loadAppointments();
+}
+
+async function loadAppointments() {
+    const res = await fetch("/api/appointments");
+    if (!res.ok) return;
+    const rows = await res.json();
+    const body = document.getElementById("appointmentsBody");
+    body.innerHTML = rows.map(a => {
+        let actions = "";
+        if (currentUser.Роль === "админ") {
+            actions = `
+                <select onchange="changeStatus(${a.КодЗаписи}, this.value)" style="width:auto; padding:4px;">
+                    ${["ожидает","подтверждена","выполнена","отменена"].map(st =>
+                        `<option value="${st}" ${a.Статус === st ? "selected" : ""}>${st}</option>`
+                    ).join("")}
+                </select>
+            `;
+        } else {
+            if (a.Статус === "ожидает" || a.Статус === "подтверждена") {
+                actions += `<button class="btn btn-danger btn-sm" onclick="changeStatus(${a.КодЗаписи}, 'отменена')">Отменить</button> `;
+            }
+            if (a.Статус === "выполнена" && !a.ЕстьОтзыв) {
+                actions += `<button class="btn btn-sm" onclick="leaveReview(${a.КодЗаписи})">Отзыв</button>`;
+            }
+        }
+        return `
+            <tr>
+                <td>${a.ДатаВизита} ${a.ВремяНачала}-${a.ВремяОкончания}</td>
+                <td>${a.Клиент}</td>
+                <td>${a.Мастер}</td>
+                <td>${a.Услуги}</td>
+                <td>${a.ИтоговаяСумма} ₽</td>
+                <td><span class="badge ${a.Статус}">${a.Статус}</span></td>
+                <td>${actions}</td>
+            </tr>
+        `;
+    }).join("");
+}
+
+async function changeStatus(id, status) {
+    const res = await fetch(`/api/appointments/${id}/status`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({status})
+    });
+    if (res.ok) loadAppointments();
+}
+
+async function leaveReview(apptId) {
+    const rating = prompt("Оценка от 1 до 5:", "5");
+    if (!rating) return;
+    const text = prompt("Ваш отзыв:", "");
+    if (text === null) return;
+    const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({appointment_id: apptId, rating: Number(rating), text})
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        alert(data.error || "Ошибка");
+        return;
+    }
+    loadAppointments();
+    loadReviews();
+}
+
+function openAuth() {
+    document.getElementById("authMsg").textContent = "";
+    document.getElementById("authModal").classList.add("open");
+}
+
+function closeAuth() {
+    document.getElementById("authModal").classList.remove("open");
+}
+
+function switchAuthTab(tab) {
+    document.getElementById("tabLogin").classList.toggle("active", tab === "login");
+    document.getElementById("tabReg").classList.toggle("active", tab === "reg");
+    document.getElementById("loginForm").classList.toggle("hidden", tab !== "login");
+    document.getElementById("regForm").classList.toggle("hidden", tab !== "reg");
+    document.getElementById("authMsg").textContent = "";
+}
+
+async function doLogin(e) {
+    e.preventDefault();
+    const res = await fetch("/api/login", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            phone: document.getElementById("loginPhone").value,
+            password: document.getElementById("loginPass").value
+        })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        document.getElementById("authMsg").textContent = data.error || "Ошибка входа";
+        return;
+    }
+    currentUser = data.user;
+    closeAuth();
+    renderUserState();
+    loadAppointments();
+}
+
+async function doRegister(e) {
+    e.preventDefault();
+    const res = await fetch("/api/register", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            full_name: document.getElementById("regName").value,
+            phone: document.getElementById("regPhone").value,
+            email: document.getElementById("regEmail").value,
+            password: document.getElementById("regPass").value
+        })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        document.getElementById("authMsg").textContent = data.error || "Ошибка регистрации";
+        return;
+    }
+    currentUser = data.user;
+    closeAuth();
+    renderUserState();
+    loadAppointments();
+}
+
+async function logout() {
+    await fetch("/api/logout", {method: "POST"});
+    currentUser = null;
+    renderUserState();
+}
+
+init();
+</script>
+</body>
+</html>
