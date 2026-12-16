@@ -86,6 +86,18 @@
         .card h4 { font-size: 16px; }
         .muted { color: #667085; font-size: 13px; }
         .price { font-weight: 600; color: #b0762e; font-size: 15px; }
+        .card-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+        .wiki-box {
+            margin-top: 8px;
+            padding: 10px;
+            background: #f8f9fb;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #344054;
+        }
+        .wiki-box a { display: inline-block; margin-top: 6px; color: #b0762e; text-decoration: none; font-weight: 500; }
+        .wiki-box a:hover { text-decoration: underline; }
         .form-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -589,6 +601,8 @@ function setCategory(cat) {
     loadServices();
 }
 
+const wikiCache = {};
+
 function renderServices() {
     const grid = document.getElementById("servicesGrid");
     const items = currentCategory === "Все" ? allServices : allServices.filter(s => s.Категория === currentCategory);
@@ -599,9 +613,89 @@ function renderServices() {
                 <h4>${s.Название}</h4>
                 <p class="muted" style="margin-top:4px;">${s.Описание || ""}</p>
             </div>
-            <div class="price">${s.Цена} ₽</div>
+            <div>
+                <div class="card-footer">
+                    <span class="price">${s.Цена} ₽</span>
+                    <button type="button" class="filter-btn" id="wikiBtn-${s.КодУслуги}" onclick="toggleServiceWiki(${s.КодУслуги})">Подробнее</button>
+                </div>
+                <div id="wikiBox-${s.КодУслуги}" class="wiki-box hidden"></div>
+            </div>
         </div>
     `).join("");
+}
+
+function renderWikiBox(box, data) {
+    box.innerHTML = "";
+    const head = document.createElement("div");
+    const titleEl = document.createElement("strong");
+    titleEl.textContent = data.title || "Справка";
+    head.appendChild(titleEl);
+
+    if (data.demo) {
+        const badge = document.createElement("span");
+        badge.className = "muted";
+        badge.textContent = " (демо-режим)";
+        head.appendChild(badge);
+    }
+    box.appendChild(head);
+
+    const textEl = document.createElement("p");
+    textEl.style.marginTop = "4px";
+    textEl.textContent = data.summary || "";
+    box.appendChild(textEl);
+
+    if (!data.demo && data.url) {
+        const link = document.createElement("a");
+        link.href = data.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = `Источник: ${data.source || "Википедия"}`;
+        box.appendChild(link);
+    }
+}
+
+async function toggleServiceWiki(serviceId) {
+    const box = document.getElementById(`wikiBox-${serviceId}`);
+    const btn = document.getElementById(`wikiBtn-${serviceId}`);
+    if (!box || !btn) return;
+
+    if (!box.classList.contains("hidden")) {
+        box.classList.add("hidden");
+        btn.textContent = "Подробнее";
+        return;
+    }
+
+    box.classList.remove("hidden");
+    btn.textContent = "Скрыть";
+
+    if (wikiCache[serviceId]) {
+        renderWikiBox(box, wikiCache[serviceId]);
+        return;
+    }
+
+    box.textContent = "Загрузка...";
+    try {
+        const res = await fetch(`/api/services/${serviceId}/wiki`);
+        const data = await res.json();
+        if (!res.ok || data.error) {
+            box.innerHTML = "";
+            const errEl = document.createElement("span");
+            errEl.className = "msg err";
+            errEl.style.marginTop = "0";
+            errEl.textContent = data.error || "Не удалось загрузить справку";
+            box.appendChild(errEl);
+            return;
+        }
+        wikiCache[serviceId] = data;
+        renderWikiBox(box, data);
+    } catch (err) {
+        box.innerHTML = "";
+        const errEl = document.createElement("span");
+        errEl.className = "msg err";
+        errEl.style.marginTop = "0";
+        errEl.textContent = "Ошибка соединения с сервером";
+        box.appendChild(errEl);
+    }
 }
 
 async function loadBarbers() {
