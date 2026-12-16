@@ -2,6 +2,7 @@ import os
 import re
 from flask import Flask, jsonify, render_template, request, session
 import database as db
+import wiki_api
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "barbershop-local-key-2026")
@@ -52,6 +53,17 @@ def index():
 @app.route("/api/services")
 def api_services():
     return jsonify(db.get_services())
+
+
+@app.route("/api/services/<int:service_id>/wiki")
+def api_service_wiki(service_id):
+    svc = db.get_service_by_id(service_id)
+    if not svc:
+        return jsonify({"error": "Услуга не найдена"}), 404
+    info = wiki_api.fetch_service_wiki(svc["Название"], svc.get("Категория", ""))
+    if info.get("error"):
+        return jsonify(info), 502
+    return jsonify(info)
 
 
 @app.route("/api/barbers")

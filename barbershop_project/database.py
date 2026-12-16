@@ -39,6 +39,18 @@ def get_services():
         return [_row_to_dict(cur, r) for r in cur.fetchall()]
 
 
+def get_service_by_id(service_id):
+    with get_connection() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT [КодУслуги], [Название], [Категория], [Цена], [ДлительностьМин], [Описание] "
+            "FROM [Услуги] WHERE [КодУслуги] = ?",
+            (service_id,),
+        )
+        row = cur.fetchone()
+        return _row_to_dict(cur, row) if row else None
+
+
 def get_barbers(include_inactive=False):
     with get_connection() as conn:
         cur = conn.cursor()
