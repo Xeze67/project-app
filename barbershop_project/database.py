@@ -2,6 +2,7 @@ import os
 import re
 from datetime import datetime, timedelta
 import pyodbc
+from werkzeug.security import check_password_hash, generate_password_hash
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -9,11 +10,20 @@ DB_PATH = os.path.join(BASE_DIR, "barbershop.accdb")
 
 
 def get_connection():
+    db_file = os.path.abspath(DB_PATH)
+    if not os.path.exists(db_file):
+        raise RuntimeError(f"Файл базы данных не найден: {db_file}")
     conn_str = (
         r"DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};"
-        f"DBQ={os.path.abspath(DB_PATH)};"
+        f"DBQ={db_file};"
     )
-    return pyodbc.connect(conn_str)
+    try:
+        return pyodbc.connect(conn_str)
+    except pyodbc.Error as exc:
+        raise RuntimeError(
+            "Не удалось подключиться к базе MS Access. "
+            "Убедитесь, что установлен Microsoft Access Database Engine (ODBC)."
+        ) from exc
 
 
 def _row_to_dict(cursor, row):
@@ -117,34 +127,47 @@ def authenticate_user(phone, password):
     with get_connection() as conn:
         cur = conn.cursor()
         cur.execute(
-            "SELECT [КодКлиента], [ФИО], [Телефон], [Email], [Роль] "
-            "FROM [Клиенты] WHERE [Телефон] = ? AND [Пароль] = ?",
-            (login, password),
+            "SELECT [КодКлиента], [ФИО], [Телефон], [Email], [Роль], [Пароль] "
+            "FROM [Клиенты] WHERE [Телефон] = ?",
+            (login,),
         )
         row = cur.fetchone()
-        return _row_to_dict(cur, row) if row else None
+        if not row:
+            return None
+        user = _row_to_dict(cur, row)
+        stored_hash = user.pop("Пароль", "")
+        if not stored_hash or not check_password_hash(stored_hash, password):
+            return None
+        return user
 
 
 def register_user(full_name, phone, email, password):
+    phone_clean = phone.strip()
+    email_clean = email.strip().lower()
     with get_connection() as conn:
         cur = conn.cursor()
-        cur.execute("SELECT [КодКлиента] FROM [Клиенты] WHERE [Телефон] = ?", (phone.strip(),))
+        cur.execute("SELECT [КодКлиента] FROM [Клиенты] WHERE [Телефон] = ?", (phone_clean,))
         if cur.fetchone():
             return None, "Пользователь с таким телефоном уже зарегистрирован"
 
+        cur.execute("SELECT [КодКлиента] FROM [Клиенты] WHERE LCASE([Email]) = ?", (email_clean,))
+        if cur.fetchone():
+            return None, "Пользователь с таким email уже зарегистрирован"
+
         now_str = datetime.now().strftime("%Y-%m-%d")
+        password_hash = generate_password_hash(password)
         cur.execute(
             "INSERT INTO [Клиенты] ([ФИО], [Телефон], [Email], [Пароль], [Роль], [ДатаРегистрации]) "
             "VALUES (?, ?, ?, ?, 'клиент', ?)",
-            (full_name.strip(), phone.strip(), email.strip(), password, now_str),
+            (full_name.strip(), phone_clean, email_clean, password_hash, now_str),
         )
         new_id = cur.execute("SELECT @@IDENTITY").fetchone()[0]
         conn.commit()
         return {
             "КодКлиента": int(new_id),
             "ФИО": full_name.strip(),
-            "Телефон": phone.strip(),
-            "Email": email.strip(),
+            "Телефон": phone_clean,
+            "Email": email_clean,
             "Роль": "клиент",
         }, None
 
@@ -193,8 +216,24 @@ def get_appointments(client_id=None):
         return appts
 
 
+def _check_barber_schedule(cur, barber_id, visit_dt, start_time, end_time):
+    day_of_week = visit_dt.isoweekday()
+    cur.execute(
+        "SELECT [ВремяНачала], [ВремяКонца], [РабочийДень] "
+        "FROM [ГрафикМастеров] WHERE [КодМастера] = ? AND [ДеньНедели] = ?",
+        (barber_id, day_of_week),
+    )
+    sched = cur.fetchone()
+    if not sched or not sched[2]:
+        return "Мастер не работает в выбранный день недели"
+    if start_time < sched[0] or end_time > sched[1]:
+        return f"Выберите время в рамках смены мастера: с {sched[0]} до {sched[1]}"
+    return None
+
+
 def create_appointment(client_id, barber_id, visit_date, start_time, service_ids, comment=""):
-    if not service_ids:
+    unique_service_ids = list(dict.fromkeys(service_ids))
+    if not unique_service_ids:
         return None, "Выберите хотя бы одну услугу"
     if len(comment.strip()) > 255:
         return None, "Комментарий не должен превышать 255 символов"
@@ -215,13 +254,13 @@ def create_appointment(client_id, barber_id, visit_date, start_time, service_ids
         if not barber_row or not barber_row[0]:
             return None, "Выбранный мастер недоступен"
 
-        placeholders = ",".join("?" for _ in service_ids)
+        placeholders = ",".join("?" for _ in unique_service_ids)
         cur.execute(
             f"SELECT [КодУслуги], [Цена], [ДлительностьМин] FROM [Услуги] WHERE [КодУслуги] IN ({placeholders})",
-            tuple(service_ids),
+            tuple(unique_service_ids),
         )
         services = cur.fetchall()
-        if len(services) != len(set(service_ids)):
+        if len(services) != len(unique_service_ids):
             return None, "Некоторые из выбранных услуг не найдены"
 
         total_price = sum(float(s[1]) for s in services)
@@ -232,17 +271,9 @@ def create_appointment(client_id, barber_id, visit_date, start_time, service_ids
             return None, "Запись не может переходить на следующий день"
         end_time = end_dt.strftime("%H:%M")
 
-        day_of_week = visit_dt.isoweekday()
-        cur.execute(
-            "SELECT [ВремяНачала], [ВремяКонца], [РабочийДень] "
-            "FROM [ГрафикМастеров] WHERE [КодМастера] = ? AND [ДеньНедели] = ?",
-            (barber_id, day_of_week),
-        )
-        sched = cur.fetchone()
-        if not sched or not sched[2]:
-            return None, "Мастер не работает в выбранный день недели"
-        if start_time < sched[0] or end_time > sched[1]:
-            return None, f"Выберите время в рамках смены мастера: с {sched[0]} до {sched[1]}"
+        sched_err = _check_barber_schedule(cur, barber_id, visit_dt, start_time, end_time)
+        if sched_err:
+            return None, sched_err
 
         cur.execute(
             "SELECT [ВремяНачала], [ВремяОкончания] FROM [Записи] "
@@ -333,6 +364,10 @@ def update_appointment_details(appt_id, barber_id, visit_date, start_time, statu
         end_time = end_dt.strftime("%H:%M")
 
         if status in ("ожидает", "подтверждена"):
+            sched_err = _check_barber_schedule(cur, barber_id, visit_dt, start_time, end_time)
+            if sched_err:
+                return False, sched_err
+
             cur.execute(
                 "SELECT [ВремяНачала], [ВремяОкончания] FROM [Записи] "
                 "WHERE [КодМастера] = ? AND [ДатаВизита] = ? AND [КодЗаписи] <> ? AND [Статус] IN ('ожидает', 'подтверждена')",

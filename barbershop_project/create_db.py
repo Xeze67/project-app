@@ -1,6 +1,7 @@
 import os
 import win32com.client
 import pyodbc
+from werkzeug.security import generate_password_hash
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "barbershop.accdb")
 CONN_STR = (
@@ -24,7 +25,7 @@ def create_tables(cursor):
             [ФИО] TEXT(100) NOT NULL,
             [Телефон] TEXT(20) NOT NULL UNIQUE,
             [Email] TEXT(100),
-            [Пароль] TEXT(100) NOT NULL,
+            [Пароль] TEXT(255) NOT NULL,
             [Роль] TEXT(20) NOT NULL,
             [ДатаРегистрации] DATETIME
         )
@@ -117,7 +118,7 @@ def create_tables(cursor):
 
 
 def seed_data(cursor):
-    clients = [
+    clients_raw = [
         ("Администратор", "админ", "admin@barber.ru", "админ", "админ", "2026-09-01"),
         ("Иванов Алексей Сергеевич", "+79161112233", "alexey.iv@mail.ru", "123456", "клиент", "2026-09-15"),
         ("Петров Дмитрий Андреевич", "+79263334455", "d.petrov@yandex.ru", "123456", "клиент", "2026-09-22"),
@@ -128,6 +129,10 @@ def seed_data(cursor):
         ("Попов Евгений Николаевич", "+79052345678", "popov.evg@gmail.com", "123456", "клиент", "2026-11-01"),
         ("Васильев Роман Денисович", "+79163456789", "roman.vas@yandex.ru", "123456", "клиент", "2026-11-05"),
         ("Михайлов Илья Алексеевич", "+79264567890", "ilya.mikh@mail.ru", "123456", "клиент", "2026-11-11"),
+    ]
+    clients = [
+        (fio, phone, email, generate_password_hash(pwd), role, reg_date)
+        for fio, phone, email, pwd, role, reg_date in clients_raw
     ]
     cursor.executemany(
         "INSERT INTO [Клиенты] ([ФИО], [Телефон], [Email], [Пароль], [Роль], [ДатаРегистрации]) VALUES (?, ?, ?, ?, ?, ?)",

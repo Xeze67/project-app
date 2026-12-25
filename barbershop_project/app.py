@@ -1,18 +1,36 @@
 import os
 import re
+import secrets
 from flask import Flask, jsonify, render_template, request, session
 import database as db
 import wiki_api
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "barbershop-local-key-2026")
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
 
-ALLOWED_EMAIL_DOMAINS = {
-    "mail.ru", "bk.ru", "inbox.ru", "list.ru",
-    "gmail.com", "yandex.ru", "ya.ru",
-    "outlook.com", "icloud.com", "rambler.ru",
-}
 VOWELS_RU = set("аеёиоуыэюя")
+CYR_WORD_RE = re.compile(r"^[А-ЯЁа-яё]+(?:-[А-ЯЁа-яё]+)?$")
+
+
+def _is_valid_name_part(part):
+    return 2 <= len(part) <= 30 and bool(CYR_WORD_RE.fullmatch(part)) and any(ch in VOWELS_RU for ch in part.lower())
+
+
+def _get_csrf_token():
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_hex(32)
+        session["csrf_token"] = token
+    return token
+
+
+@app.before_request
+def check_csrf():
+    if request.method == "POST" and request.path.startswith("/api/"):
+        expected = session.get("csrf_token")
+        provided = request.headers.get("X-CSRF-Token", "")
+        if not expected or not provided or not secrets.compare_digest(expected, provided):
+            return jsonify({"error": "Недействительный CSRF-токен. Обновите страницу."}), 403
 
 
 def validate_registration(full_name, phone, email, password):
@@ -21,10 +39,8 @@ def validate_registration(full_name, phone, email, password):
     if len(parts) < 2 or len(parts) > 3:
         return None, "Укажите ФИО полностью (минимум фамилию и имя, кириллицей)"
     for part in parts:
-        if not re.fullmatch(r"[А-ЯЁа-яё-]{2,30}", part):
-            return None, "ФИО должно содержать только русские буквы (без цифр и лишних символов)"
-        if not any(ch in VOWELS_RU for ch in part.lower()):
-            return None, "Введите настоящее ФИО, а не случайный набор букв"
+        if not _is_valid_name_part(part):
+            return None, "Укажите корректное ФИО русскими буквами (без цифр и лишних символов)"
 
     phone_digits = re.sub(r"[\s\-\(\)]", "", phone)
     if re.fullmatch(r"8\d{10}", phone_digits):
@@ -33,11 +49,8 @@ def validate_registration(full_name, phone, email, password):
         return None, "Введите полный номер телефона (например, +79161112233 или 89161112233)"
 
     email_clean = email.strip().lower()
-    if not re.fullmatch(r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}", email_clean):
+    if not re.fullmatch(r"[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+", email_clean):
         return None, "Введите корректный email (например, ivanov@mail.ru)"
-    domain = email_clean.split("@", 1)[1]
-    if domain not in ALLOWED_EMAIL_DOMAINS:
-        return None, "Используйте почту на популярном домене (mail.ru, gmail.com, yandex.ru и др.)"
 
     if len(password) < 6:
         return None, "Пароль должен быть не короче 6 символов"
@@ -47,7 +60,7 @@ def validate_registration(full_name, phone, email, password):
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    return render_template("index.html", csrf_token=_get_csrf_token())
 
 
 @app.route("/api/services")
@@ -98,7 +111,7 @@ def api_reviews():
 
 @app.route("/api/me")
 def api_me():
-    return jsonify({"user": session.get("user")})
+    return jsonify({"user": session.get("user"), "csrf_token": _get_csrf_token()})
 
 
 @app.route("/api/login", methods=["POST"])
@@ -256,10 +269,7 @@ def api_admin_barbers():
     data = request.get_json(silent=True) or {}
     full_name = " ".join(str(data.get("full_name", "")).split())
     parts = full_name.split(" ")
-    if len(parts) < 2 or len(parts) > 3 or not all(
-        re.fullmatch(r"[А-ЯЁа-яё-]{2,30}", p) and any(ch in VOWELS_RU for ch in p.lower())
-        for p in parts
-    ):
+    if len(parts) < 2 or len(parts) > 3 or not all(_is_valid_name_part(p) for p in parts):
         return jsonify({"error": "Укажите настоящее ФИО мастера кириллицей"}), 400
 
     specialization = str(data.get("specialization", "")).strip()
@@ -344,4 +354,4 @@ def api_admin_update_service_price(service_id):
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1", port=5000)

@@ -69,7 +69,7 @@ cd project-app
 ### 2. Установите зависимости
 
 ```bash
-pip install flask pyodbc pywin32 requests
+pip install -r requirements.txt
 ```
 
 ### 3. Запустите веб-приложение
@@ -88,7 +88,7 @@ python barbershop_project/app.py
 
 ## Технологии
 
-- **Python 3.14**
+- **Python 3.10+**
 - **Flask** для серверной части и маршрутизации API
 - **Microsoft Access (`.accdb`)** и **pyodbc** для хранения данных и связей
 - **MediaWiki API** и **requests** для загрузки справочных сведений об услугах

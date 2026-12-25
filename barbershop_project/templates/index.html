@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
     <title>Барбершоп — Онлайн-запись</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -27,6 +28,8 @@
         nav a { color: #d0d5dd; text-decoration: none; font-size: 14px; }
         nav a:hover { color: #fff; }
         .btn {
+            display: inline-block;
+            text-decoration: none;
             background: #c88a3b;
             color: #fff;
             border: none;
@@ -183,7 +186,7 @@
     <div class="hero">
         <h2>Мужские стрижки и оформление бороды</h2>
         <p>Выберите услуги, удобного мастера и время визита онлайн.</p>
-        <a href="#booking" id="heroAction"><button class="btn">Записаться</button></a>
+        <a href="#booking" id="heroAction" class="btn">Записаться</a>
     </div>
 
     <section id="services">
@@ -507,6 +510,44 @@ let allAppointments = [];
 let currentCategory = "Все";
 let currentApptFilter = "Все";
 let currentUser = null;
+let csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+async function apiFetch(url, options = {}) {
+    const opts = {...options};
+    const method = (opts.method || "GET").toUpperCase();
+    const headers = {...(opts.headers || {})};
+    if (method === "POST") {
+        if (!headers["Content-Type"] && opts.body !== undefined) {
+            headers["Content-Type"] = "application/json";
+        }
+        if (csrfToken) {
+            headers["X-CSRF-Token"] = csrfToken;
+        }
+    }
+    opts.headers = headers;
+
+    try {
+        const res = await fetch(url, opts);
+        let data = {};
+        try {
+            data = await res.json();
+        } catch (_) {
+            data = {error: "Некорректный ответ сервера"};
+        }
+        return {ok: res.ok, status: res.status, data};
+    } catch (_) {
+        return {ok: false, status: 0, data: {error: "Ошибка соединения с сервером"}};
+    }
+}
 
 async function init() {
     await loadMe();
@@ -519,8 +560,9 @@ async function init() {
 }
 
 async function loadMe() {
-    const res = await fetch("/api/me");
-    const data = await res.json();
+    const {ok, data} = await apiFetch("/api/me");
+    if (!ok) return;
+    if (data.csrf_token) csrfToken = data.csrf_token;
     currentUser = data.user;
     renderUserState();
     if (currentUser) {
@@ -541,7 +583,7 @@ function renderUserState() {
     const openReviewBtn = document.getElementById("openReviewBtn");
 
     if (currentUser) {
-        box.innerHTML = `<span style="font-size:14px;">${currentUser.ФИО} (${currentUser.Роль})</span> <button class="btn btn-secondary btn-sm" onclick="logout()">Выйти</button>`;
+        box.innerHTML = `<span style="font-size:14px;">${escapeHtml(currentUser.ФИО)} (${escapeHtml(currentUser.Роль)})</span> <button class="btn btn-secondary btn-sm" onclick="logout()">Выйти</button>`;
         cabinet.classList.remove("hidden");
 
         if (currentUser.Роль === "админ") {
@@ -550,7 +592,7 @@ function renderUserState() {
             apptFilters.classList.remove("hidden");
             openReviewBtn.classList.add("hidden");
             heroAction.href = "#cabinet";
-            heroAction.innerHTML = `<button class="btn">Панель администратора</button>`;
+            heroAction.textContent = "Панель администратора";
             document.getElementById("cabinetTitle").textContent = "Панель администратора";
         } else {
             bookingSection.classList.remove("hidden");
@@ -561,7 +603,7 @@ function renderUserState() {
             openReviewBtn.classList.remove("hidden");
             switchAdminTab("appts");
             heroAction.href = "#booking";
-            heroAction.innerHTML = `<button class="btn">Записаться</button>`;
+            heroAction.textContent = "Записаться";
             document.getElementById("cabinetTitle").textContent = "Мои записи";
         }
     } else {
@@ -573,32 +615,39 @@ function renderUserState() {
         adminPanel.classList.add("hidden");
         openReviewBtn.classList.add("hidden");
         heroAction.href = "#booking";
-        heroAction.innerHTML = `<button class="btn">Записаться</button>`;
+        heroAction.textContent = "Записаться";
     }
 }
 
-async function loadServices() {
-    const res = await fetch("/api/services");
-    allServices = await res.json();
+function renderCategoryFilters() {
     const cats = ["Все", ...new Set(allServices.map(s => s.Категория))];
     const filters = document.getElementById("categoryFilters");
     filters.innerHTML = cats.map(c =>
-        `<button class="filter-btn ${c === currentCategory ? "active" : ""}" onclick="setCategory('${c}')">${c}</button>`
+        `<button type="button" class="filter-btn ${c === currentCategory ? "active" : ""}" data-cat="${escapeHtml(c)}" onclick="setCategory(this.dataset.cat)">${escapeHtml(c)}</button>`
     ).join("");
+}
+
+async function loadServices() {
+    const {ok, data} = await apiFetch("/api/services");
+    if (!ok || !Array.isArray(data)) return;
+    allServices = data;
+    renderCategoryFilters();
     renderServices();
 
     const checkBox = document.getElementById("bookingServices");
     checkBox.innerHTML = allServices.map(s => `
         <label class="check-item">
-            <input type="checkbox" value="${s.КодУслуги}" data-price="${s.Цена}" onchange="calcTotal()">
-            <span>${s.Название} — ${s.Цена} ₽</span>
+            <input type="checkbox" value="${Number(s.КодУслуги)}" data-price="${Number(s.Цена)}" onchange="calcTotal()">
+            <span>${escapeHtml(s.Название)} — ${escapeHtml(s.Цена)} ₽</span>
         </label>
     `).join("");
+    calcTotal();
 }
 
 function setCategory(cat) {
     currentCategory = cat;
-    loadServices();
+    renderCategoryFilters();
+    renderServices();
 }
 
 const wikiCache = {};
@@ -609,16 +658,16 @@ function renderServices() {
     grid.innerHTML = items.map(s => `
         <div class="card">
             <div>
-                <div class="muted">${s.Категория} • ${s.ДлительностьМин} мин</div>
-                <h4>${s.Название}</h4>
-                <p class="muted" style="margin-top:4px;">${s.Описание || ""}</p>
+                <div class="muted">${escapeHtml(s.Категория)} • ${escapeHtml(s.ДлительностьМин)} мин</div>
+                <h4>${escapeHtml(s.Название)}</h4>
+                <p class="muted" style="margin-top:4px;">${escapeHtml(s.Описание || "")}</p>
             </div>
             <div>
                 <div class="card-footer">
-                    <span class="price">${s.Цена} ₽</span>
-                    <button type="button" class="filter-btn" id="wikiBtn-${s.КодУслуги}" onclick="toggleServiceWiki(${s.КодУслуги})">Подробнее</button>
+                    <span class="price">${escapeHtml(s.Цена)} ₽</span>
+                    <button type="button" class="filter-btn" id="wikiBtn-${Number(s.КодУслуги)}" onclick="toggleServiceWiki(${Number(s.КодУслуги)})">Подробнее</button>
                 </div>
-                <div id="wikiBox-${s.КодУслуги}" class="wiki-box hidden"></div>
+                <div id="wikiBox-${Number(s.КодУслуги)}" class="wiki-box hidden"></div>
             </div>
         </div>
     `).join("");
@@ -699,37 +748,39 @@ async function toggleServiceWiki(serviceId) {
 }
 
 async function loadBarbers() {
-    const res = await fetch("/api/barbers");
-    const barbers = await res.json();
+    const {ok, data: barbers} = await apiFetch("/api/barbers");
+    if (!ok || !Array.isArray(barbers)) return;
     document.getElementById("barbersGrid").innerHTML = barbers.map(b => `
         <div class="card">
             <div>
-                <div class="muted">${b.Специализация} • стаж ${b.СтажЛет} лет</div>
-                <h4>${b.ФИО}</h4>
-                <p class="muted" style="margin-top:4px;">${b.Описание || ""}</p>
+                <div class="muted">${escapeHtml(b.Специализация)} • стаж ${escapeHtml(b.СтажЛет)} лет</div>
+                <h4>${escapeHtml(b.ФИО)}</h4>
+                <p class="muted" style="margin-top:4px;">${escapeHtml(b.Описание || "")}</p>
             </div>
-            <div class="muted">График: ${b.График || "по уточнению"}</div>
+            <div class="muted">График: ${escapeHtml(b.График || "по уточнению")}</div>
         </div>
     `).join("");
 
     document.getElementById("bookingBarber").innerHTML = barbers.map(b =>
-        `<option value="${b.КодМастера}">${b.ФИО} (${b.Специализация})</option>`
+        `<option value="${Number(b.КодМастера)}">${escapeHtml(b.ФИО)} (${escapeHtml(b.Специализация)})</option>`
     ).join("");
-    document.getElementById("editApptBarber").innerHTML = barbers.map(b =>
-        `<option value="${b.КодМастера}">${b.ФИО} (${b.Специализация})</option>`
-    ).join("");
+    if (!currentUser || currentUser.Роль !== "админ") {
+        document.getElementById("editApptBarber").innerHTML = barbers.map(b =>
+            `<option value="${Number(b.КодМастера)}">${escapeHtml(b.ФИО)} (${escapeHtml(b.Специализация)})</option>`
+        ).join("");
+    }
 }
 
 async function loadReviews() {
-    const res = await fetch("/api/reviews");
-    const reviews = await res.json();
+    const {ok, data: reviews} = await apiFetch("/api/reviews");
+    if (!ok || !Array.isArray(reviews)) return;
     document.getElementById("reviewsGrid").innerHTML = reviews.map(r => `
         <div class="card">
             <div>
-                <div class="price">Оценка: ${r.Оценка} / 5</div>
-                <p style="margin-top:6px;">${r.ТекстОтзыва}</p>
+                <div class="price">Оценка: ${escapeHtml(r.Оценка)} / 5</div>
+                <p style="margin-top:6px;">${escapeHtml(r.ТекстОтзыва)}</p>
             </div>
-            <div class="muted">${r.Клиент} • мастер: ${r.Мастер}</div>
+            <div class="muted">${escapeHtml(r.Клиент)} • мастер: ${escapeHtml(r.Мастер)}</div>
         </div>
     `).join("");
 }
@@ -777,13 +828,11 @@ async function submitBooking(e) {
         comment: document.getElementById("bookingComment").value
     };
 
-    const res = await fetch("/api/appointments", {
+    const {ok, data} = await apiFetch("/api/appointments", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
         body: JSON.stringify(body)
     });
-    const data = await res.json();
-    if (!res.ok) {
+    if (!ok) {
         msg.className = "msg err";
         msg.textContent = data.error || "Ошибка записи";
         return;
@@ -796,9 +845,9 @@ async function submitBooking(e) {
 }
 
 async function loadAppointments() {
-    const res = await fetch("/api/appointments");
-    if (!res.ok) return;
-    allAppointments = await res.json();
+    const {ok, data} = await apiFetch("/api/appointments");
+    if (!ok || !Array.isArray(data)) return;
+    allAppointments = data;
     renderAppointments();
 }
 
@@ -826,14 +875,15 @@ function renderAppointments() {
                 actions += `<button class="btn btn-sm" onclick="leaveReview(${a.КодЗаписи})">Отзыв</button>`;
             }
         }
+        const statusSafe = escapeHtml(a.Статус);
         return `
             <tr>
-                <td>${a.ДатаВизита} ${a.ВремяНачала}-${a.ВремяОкончания}</td>
-                <td>${a.Клиент}</td>
-                <td>${a.Мастер}</td>
-                <td>${a.Услуги}</td>
-                <td>${a.ИтоговаяСумма} ₽</td>
-                <td><span class="badge ${a.Статус}">${a.Статус}</span></td>
+                <td>${escapeHtml(a.ДатаВизита)} ${escapeHtml(a.ВремяНачала)}-${escapeHtml(a.ВремяОкончания)}</td>
+                <td>${escapeHtml(a.Клиент)}</td>
+                <td>${escapeHtml(a.Мастер)}</td>
+                <td>${escapeHtml(a.Услуги)}</td>
+                <td>${escapeHtml(a.ИтоговаяСумма)} ₽</td>
+                <td><span class="badge ${statusSafe}">${statusSafe}</span></td>
                 <td>${actions}</td>
             </tr>
         `;
@@ -862,9 +912,8 @@ async function saveEditAppt(e) {
     const msg = document.getElementById("editApptMsg");
     msg.textContent = "";
     const id = Number(document.getElementById("editApptId").value);
-    const res = await fetch(`/api/appointments/${id}/update`, {
+    const {ok, data} = await apiFetch(`/api/appointments/${id}/update`, {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
             barber_id: Number(document.getElementById("editApptBarber").value),
             visit_date: document.getElementById("editApptDate").value,
@@ -873,8 +922,7 @@ async function saveEditAppt(e) {
             comment: document.getElementById("editApptComment").value
         })
     });
-    const data = await res.json();
-    if (!res.ok) {
+    if (!ok) {
         msg.textContent = data.error || "Ошибка сохранения";
         return;
     }
@@ -884,12 +932,11 @@ async function saveEditAppt(e) {
 }
 
 async function changeStatus(id, status) {
-    const res = await fetch(`/api/appointments/${id}/status`, {
+    const {ok} = await apiFetch(`/api/appointments/${id}/status`, {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
         body: JSON.stringify({status})
     });
-    if (res.ok) {
+    if (ok) {
         loadAppointments();
         if (currentUser && currentUser.Роль === "админ") loadAdminStats();
     }
@@ -910,36 +957,38 @@ async function loadAdminData() {
 }
 
 async function loadAdminStats() {
-    const res = await fetch("/api/admin/stats");
-    if (!res.ok) return;
-    const s = await res.json();
+    const {ok, data: s} = await apiFetch("/api/admin/stats");
+    if (!ok) return;
     document.getElementById("adminStats").innerHTML = `
-        <div class="card"><div class="muted">Всего записей</div><div class="price">${s.total_appointments}</div></div>
-        <div class="card"><div class="muted">Ожидают</div><div class="price">${s.pending_appointments}</div></div>
-        <div class="card"><div class="muted">Выполнено</div><div class="price">${s.completed_appointments}</div></div>
-        <div class="card"><div class="muted">Выручка</div><div class="price">${s.revenue} ₽</div></div>
-        <div class="card"><div class="muted">Клиентов</div><div class="price">${s.clients_count}</div></div>
+        <div class="card"><div class="muted">Всего записей</div><div class="price">${escapeHtml(s.total_appointments)}</div></div>
+        <div class="card"><div class="muted">Ожидают</div><div class="price">${escapeHtml(s.pending_appointments)}</div></div>
+        <div class="card"><div class="muted">Выполнено</div><div class="price">${escapeHtml(s.completed_appointments)}</div></div>
+        <div class="card"><div class="muted">Выручка</div><div class="price">${escapeHtml(s.revenue)} ₽</div></div>
+        <div class="card"><div class="muted">Клиентов</div><div class="price">${escapeHtml(s.clients_count)}</div></div>
     `;
 }
 
 async function loadAdminBarbers() {
-    const res = await fetch("/api/admin/barbers");
-    if (!res.ok) return;
-    const barbers = await res.json();
+    const {ok, data: barbers} = await apiFetch("/api/admin/barbers");
+    if (!ok || !Array.isArray(barbers)) return;
     document.getElementById("adminBarbersBody").innerHTML = barbers.map(b => `
         <tr>
-            <td>${b.ФИО}</td>
-            <td>${b.Специализация}</td>
-            <td>${b.СтажЛет} лет</td>
-            <td class="muted">${b.График || "—"}</td>
+            <td>${escapeHtml(b.ФИО)}</td>
+            <td>${escapeHtml(b.Специализация)}</td>
+            <td>${escapeHtml(b.СтажЛет)} лет</td>
+            <td class="muted">${escapeHtml(b.График || "—")}</td>
             <td><span class="badge ${b.Активен ? "выполнена" : "отменена"}">${b.Активен ? "активен" : "неактивен"}</span></td>
             <td>
-                <button class="btn btn-sm ${b.Активен ? "btn-danger" : ""}" onclick="toggleBarber(${b.КодМастера}, ${!b.Активен})">
+                <button class="btn btn-sm ${b.Активен ? "btn-danger" : ""}" onclick="toggleBarber(${Number(b.КодМастера)}, ${!b.Активен})">
                     ${b.Активен ? "Отключить" : "Включить"}
                 </button>
             </td>
         </tr>
     `).join("");
+
+    document.getElementById("editApptBarber").innerHTML = barbers.map(b =>
+        `<option value="${Number(b.КодМастера)}">${escapeHtml(b.ФИО)} (${escapeHtml(b.Специализация)})${b.Активен ? "" : " — неактивен"}</option>`
+    ).join("");
 }
 
 async function addBarberSubmit(e) {
@@ -949,9 +998,8 @@ async function addBarberSubmit(e) {
     msg.textContent = "";
 
     const work_days = Array.from(document.querySelectorAll("#newBarberDays input:checked")).map(c => Number(c.value));
-    const res = await fetch("/api/admin/barbers", {
+    const {ok, data} = await apiFetch("/api/admin/barbers", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
             full_name: document.getElementById("newBarberName").value.trim(),
             specialization: document.getElementById("newBarberSpec").value,
@@ -962,8 +1010,7 @@ async function addBarberSubmit(e) {
             bio: document.getElementById("newBarberBio").value.trim()
         })
     });
-    const data = await res.json();
-    if (!res.ok) {
+    if (!ok) {
         msg.className = "msg err";
         msg.textContent = data.error || "Ошибка добавления";
         return;
@@ -976,29 +1023,27 @@ async function addBarberSubmit(e) {
 }
 
 async function toggleBarber(id, active) {
-    const res = await fetch(`/api/admin/barbers/${id}/toggle`, {
+    const {ok} = await apiFetch(`/api/admin/barbers/${id}/toggle`, {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
         body: JSON.stringify({active})
     });
-    if (res.ok) {
+    if (ok) {
         loadAdminBarbers();
         loadBarbers();
     }
 }
 
 async function loadAdminServices() {
-    const res = await fetch("/api/services");
-    if (!res.ok) return;
-    const svcs = await res.json();
+    const {ok, data: svcs} = await apiFetch("/api/services");
+    if (!ok || !Array.isArray(svcs)) return;
     document.getElementById("adminServicesBody").innerHTML = svcs.map(s => `
         <tr>
-            <td>${s.Название}</td>
-            <td>${s.Категория}</td>
-            <td>${s.ДлительностьМин} мин</td>
-            <td>${s.Цена} ₽</td>
+            <td>${escapeHtml(s.Название)}</td>
+            <td>${escapeHtml(s.Категория)}</td>
+            <td>${escapeHtml(s.ДлительностьМин)} мин</td>
+            <td>${escapeHtml(s.Цена)} ₽</td>
             <td>
-                <button class="btn btn-sm" onclick="editServicePrice(${s.КодУслуги}, ${s.Цена})">Изменить цену</button>
+                <button class="btn btn-sm" onclick="editServicePrice(${Number(s.КодУслуги)}, ${Number(s.Цена)})">Изменить цену</button>
             </td>
         </tr>
     `).join("");
@@ -1010,9 +1055,8 @@ async function addServiceSubmit(e) {
     msg.className = "msg";
     msg.textContent = "";
 
-    const res = await fetch("/api/admin/services", {
+    const {ok, data} = await apiFetch("/api/admin/services", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
             title: document.getElementById("newSvcTitle").value.trim(),
             category: document.getElementById("newSvcCat").value,
@@ -1021,8 +1065,7 @@ async function addServiceSubmit(e) {
             description: document.getElementById("newSvcDesc").value.trim()
         })
     });
-    const data = await res.json();
-    if (!res.ok) {
+    if (!ok) {
         msg.className = "msg err";
         msg.textContent = data.error || "Ошибка добавления";
         return;
@@ -1042,28 +1085,26 @@ async function editServicePrice(id, currentPrice) {
         alert("Введите корректную цену");
         return;
     }
-    const res = await fetch(`/api/admin/services/${id}/price`, {
+    const {ok} = await apiFetch(`/api/admin/services/${id}/price`, {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
         body: JSON.stringify({price})
     });
-    if (res.ok) {
+    if (ok) {
         loadAdminServices();
         loadServices();
     }
 }
 
 async function loadAdminClients() {
-    const res = await fetch("/api/admin/clients");
-    if (!res.ok) return;
-    const clients = await res.json();
+    const {ok, data: clients} = await apiFetch("/api/admin/clients");
+    if (!ok || !Array.isArray(clients)) return;
     document.getElementById("adminClientsBody").innerHTML = clients.map(c => `
         <tr>
-            <td>${c.ФИО}</td>
-            <td>${c.Телефон}</td>
-            <td>${c.Email || "—"}</td>
-            <td>${c.ДатаРегистрации || "—"}</td>
-            <td>${c.Записей}</td>
+            <td>${escapeHtml(c.ФИО)}</td>
+            <td>${escapeHtml(c.Телефон)}</td>
+            <td>${escapeHtml(c.Email || "—")}</td>
+            <td>${escapeHtml(c.ДатаРегистрации || "—")}</td>
+            <td>${escapeHtml(c.Записей)}</td>
         </tr>
     `).join("");
 }
@@ -1082,7 +1123,7 @@ function openReviewModal(preselectApptId = null) {
     }
     const sel = document.getElementById("reviewApptId");
     sel.innerHTML = eligible.map(a =>
-        `<option value="${a.КодЗаписи}">${a.ДатаВизита} ${a.ВремяНачала} — ${a.Мастер} (${a.Услуги})</option>`
+        `<option value="${Number(a.КодЗаписи)}">${escapeHtml(a.ДатаВизита)} ${escapeHtml(a.ВремяНачала)} — ${escapeHtml(a.Мастер)} (${escapeHtml(a.Услуги)})</option>`
     ).join("");
     if (preselectApptId) sel.value = String(preselectApptId);
     document.getElementById("reviewRating").value = "5";
@@ -1106,13 +1147,11 @@ async function submitReview(e) {
         msg.textContent = "Напишите текст отзыва (минимум 3 символа)";
         return;
     }
-    const res = await fetch("/api/reviews", {
+    const {ok, data} = await apiFetch("/api/reviews", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
         body: JSON.stringify({appointment_id: apptId, rating, text})
     });
-    const data = await res.json();
-    if (!res.ok) {
+    if (!ok) {
         msg.textContent = data.error || "Ошибка отправки отзыва";
         return;
     }
@@ -1140,16 +1179,14 @@ function switchAuthTab(tab) {
 
 async function doLogin(e) {
     e.preventDefault();
-    const res = await fetch("/api/login", {
+    const {ok, data} = await apiFetch("/api/login", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
             phone: document.getElementById("loginPhone").value,
             password: document.getElementById("loginPass").value
         })
     });
-    const data = await res.json();
-    if (!res.ok) {
+    if (!ok) {
         document.getElementById("authMsg").textContent = data.error || "Ошибка входа";
         return;
     }
@@ -1171,9 +1208,9 @@ async function doRegister(e) {
     const password = document.getElementById("regPass").value;
 
     const parts = fullName.split(" ");
-    const cyrWord = /^[А-ЯЁа-яё-]{2,30}$/;
+    const cyrWord = /^[А-ЯЁа-яё]+(?:-[А-ЯЁа-яё]+)?$/;
     const hasVowel = /[аеёиоуыэюя]/i;
-    if (parts.length < 2 || parts.length > 3 || !parts.every(p => cyrWord.test(p) && hasVowel.test(p))) {
+    if (parts.length < 2 || parts.length > 3 || !parts.every(p => p.length >= 2 && p.length <= 30 && cyrWord.test(p) && hasVowel.test(p))) {
         msg.textContent = "Укажите настоящее ФИО кириллицей (например, Иванов Иван Иванович)";
         return;
     }
@@ -1184,10 +1221,8 @@ async function doRegister(e) {
         return;
     }
 
-    const allowedDomains = ["mail.ru", "bk.ru", "inbox.ru", "list.ru", "gmail.com", "yandex.ru", "ya.ru", "outlook.com", "icloud.com", "rambler.ru"];
-    const emailMatch = email.match(/^[a-z0-9._%+-]+@([a-z0-9.-]+\.[a-z]{2,})$/);
-    if (!emailMatch || !allowedDomains.includes(emailMatch[1])) {
-        msg.textContent = "Введите почту по образцу: example@mail.ru или example@gmail.com";
+    if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email)) {
+        msg.textContent = "Введите корректный email (например, example@mail.ru)";
         return;
     }
 
@@ -1196,9 +1231,8 @@ async function doRegister(e) {
         return;
     }
 
-    const res = await fetch("/api/register", {
+    const {ok, data} = await apiFetch("/api/register", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
             full_name: fullName,
             phone: phone,
@@ -1206,8 +1240,7 @@ async function doRegister(e) {
             password: password
         })
     });
-    const data = await res.json();
-    if (!res.ok) {
+    if (!ok) {
         msg.textContent = data.error || "Ошибка регистрации";
         return;
     }
@@ -1219,7 +1252,7 @@ async function doRegister(e) {
 }
 
 async function logout() {
-    await fetch("/api/logout", {method: "POST"});
+    await apiFetch("/api/logout", {method: "POST"});
     currentUser = null;
     renderUserState();
 }
